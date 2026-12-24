@@ -12,6 +12,20 @@ datasource db {
 // ─── USER & AUTH ───
 
 model User {
+  experience String @default("beginner")
+  emailVerified Boolean @default(false)
+  googleId String? @unique
+  phoneVerified Boolean @default(false)
+  emailAlerts Boolean @default(false)
+  challenges Challenge[]
+  entries LedgerEntry[]
+  subscriptions Subscription[]
+  sessions Session[]
+  savedItems SavedItem[]
+  trades Trade[]
+  alerts PriceAlert[]
+  theme String @default("dark")
+  priceAlerts Boolean @default(true)
   id            String    @id @default(cuid())
   name          String?
   email         String?   @unique
@@ -39,6 +53,7 @@ model User {
 // ─── STOCKS ───
 
 model Stock {
+  alerts PriceAlert[]
   id            String   @id @default(cuid())
   symbol        String   @unique
   name          String
@@ -387,4 +402,85 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([userId, read])
+}
+
+model Session {
+  digest String @id
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  expiresAt DateTime
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model SavedItem {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  kind String
+  label String
+  payload String
+  createdAt DateTime @default(now())
+  @@index([userId,kind,createdAt])
+}
+
+model Trade {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  symbol String
+  action String
+  quantity Int
+  price Float
+  realized Float?
+  createdAt DateTime @default(now())
+  @@index([userId,createdAt])
+}
+
+model PriceAlert {
+  provider Boolean @default(false)
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  stockId String
+  stock Stock @relation(fields:[stockId], references:[id])
+  direction String
+  target Float
+  triggeredAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId,triggeredAt])
+}
+
+model Challenge {
+  digest String @id
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  purpose String
+  expiresAt DateTime
+  @@unique([userId,purpose])
+}
+model Subscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  endpoint String @unique
+  keys String
+}
+model LedgerEntry {
+  id Int @id @default(autoincrement())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  instrument String
+  label String
+  action String
+  units Float
+  price Float
+  fee Float
+  day String
+  @@index([userId,day])
+}
+model Snapshot {
+  key String @id
+  value String
+  updatedAt DateTime @updatedAt
 }

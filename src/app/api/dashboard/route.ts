@@ -1,8 +1,11 @@
+import {currentUser,denied} from '@/lib/session';
 // ═══ DASHBOARD API: Market overview data ═══
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
 export async function GET() {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const [
       topGainers,
@@ -57,8 +60,8 @@ export async function GET() {
       }),
       // Portfolio summary
       prisma.portfolioHolding.findMany({
-        where: { userId: 'default-user' },
-        include: { stock: { select: { currentPrice: true, changePercent: true, symbol: true } } },
+        where: { userId: USER_ID },
+        include: { stock: { select: { currentPrice: true, change: true, changePercent: true, symbol: true } } },
       }),
       // Total counts
       prisma.stock.count(),
@@ -72,7 +75,7 @@ export async function GET() {
       const cur = h.quantity * h.stock.currentPrice;
       invested += inv;
       current += cur;
-      dayPnl += cur * (h.stock.changePercent / 100);
+      dayPnl += h.quantity * h.stock.change;
     }
 
     // Market indices (simulated from aggregate data)
@@ -82,8 +85,8 @@ export async function GET() {
 
     return NextResponse.json({
       indices: {
-        nifty50: { value: +(niftyBase * (1 + avgChange / 100)).toFixed(0), change: +(niftyBase * avgChange / 100).toFixed(0), changePercent: +avgChange.toFixed(2) },
-        sensex: { value: +(sensexBase * (1 + avgChange / 100)).toFixed(0), change: +(sensexBase * avgChange / 100).toFixed(0), changePercent: +avgChange.toFixed(2) },
+        nifty50: { value: +(niftyBase * (1 + avgChange / 100)).toFixed(2), change: +(niftyBase * avgChange / 100).toFixed(2), changePercent: +avgChange.toFixed(2) },
+        sensex: { value: +(sensexBase * (1 + avgChange / 100)).toFixed(2), change: +(sensexBase * avgChange / 100).toFixed(2), changePercent: +avgChange.toFixed(2) },
         bankNifty: { value: 52345, change: 235, changePercent: 0.45 },
         niftyIT: { value: 38450, change: -120, changePercent: -0.31 },
         indiaVix: { value: 13.2, change: -0.65, changePercent: -4.7 },
@@ -99,11 +102,11 @@ export async function GET() {
       })),
       recentNews,
       portfolio: {
-        totalInvested: +invested.toFixed(0),
-        currentValue: +current.toFixed(0),
-        totalPnl: +(current - invested).toFixed(0),
+        totalInvested: +invested.toFixed(2),
+        currentValue: +current.toFixed(2),
+        totalPnl: +(current - invested).toFixed(2),
         totalPnlPercent: invested > 0 ? +((current - invested) / invested * 100).toFixed(2) : 0,
-        dayPnl: +dayPnl.toFixed(0),
+        dayPnl: +dayPnl.toFixed(2),
         holdingsCount: portfolioSummary.length,
       },
       counts: { stocks: totalStocks, mutualFunds: totalFunds },

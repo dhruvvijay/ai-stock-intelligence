@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!postcss.config.mjs
+!next.config.ts
+!prisma.config.ts
+!prisma/
+!prisma/**
+!public/
+!public/**
+!src/
+!src/**
+src/generated/
+!scripts/
+!scripts/**
+!dev.db

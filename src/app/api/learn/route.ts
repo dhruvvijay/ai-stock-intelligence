@@ -1,10 +1,13 @@
+import {currentUser,denied} from '@/lib/session';
 // ═══ LEARNING CENTER API ═══
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-const USER_ID = 'default-user';
+
 
 export async function GET(request: NextRequest) {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const { searchParams } = new URL(request.url);
     const moduleId = searchParams.get('moduleId');
@@ -102,11 +105,19 @@ export async function GET(request: NextRequest) {
 
 // Mark lesson as complete / submit quiz
 export async function POST(request: NextRequest) {
+  const USER_ID=(await currentUser(true))?.id;
+  if(!USER_ID)return denied();
   try {
     const body = await request.json();
-    const { action, lessonId, score } = body;
+    const { action, lessonId, answers } = body;
 
-    if (action === 'complete') {
+    if (action === 'complete' && typeof lessonId==='string') {
+      const lesson=await prisma.lesson.findUnique({where:{id:lessonId},include:{quizQuestions:true}});
+      if(!lesson)return NextResponse.json({error:'Unknown lesson'},{status:404});
+      const questions=lesson.quizQuestions;
+      if(questions.some(q=>!Number.isInteger(answers?.[q.id])||answers[q.id]<0||answers[q.id]>=JSON.parse(q.options).length))
+        return NextResponse.json({error:'Answer every question'},{status:400});
+      const score=questions.length?Math.round(100*questions.filter(q=>answers[q.id]===q.correctIndex).length/questions.length):100;
       await prisma.learningProgress.upsert({
         where: { userId_lessonId: { userId: USER_ID, lessonId } },
         create: { userId: USER_ID, lessonId, completed: true, score, completedAt: new Date() },

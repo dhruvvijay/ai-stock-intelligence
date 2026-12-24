@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -79,6 +80,7 @@ export default function MutualFundsPage() {
           <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
             <Building2 size={24} className="text-accent" /> Mutual Funds
           </h1>
+          <a className="text-sm text-accent" href="/compare?kind=MF">Find fund NAVs and compare performance →</a>
           <p className="text-sm text-text-secondary mt-1">{totalCount} funds across all categories</p>
         </div>
         <button onClick={() => setShowFilters(!showFilters)}
@@ -145,7 +147,7 @@ export default function MutualFundsPage() {
       ) : (
         <motion.div variants={item} className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {funds.map(fund => (
-            <div key={fund.id} className="card group p-5 hover:border-accent/20 transition-all">
+            <Link href={`/mutual-funds/${fund.id}`} key={fund.id} className="card group p-5 hover:border-accent/20 transition-all">
               <div className="flex items-start justify-between mb-3">
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-text-primary group-hover:text-accent transition-colors line-clamp-1">{fund.name}</h3>
@@ -183,12 +185,12 @@ export default function MutualFundsPage() {
               </div>
 
               <div className="flex items-center justify-between text-[10px] text-text-muted pt-2 border-t border-border-subtle">
-                <span>AUM: ₹{(fund.aum / 100).toFixed(0)} Cr</span>
+                <span>AUM: ₹{fund.aum.toFixed(0)} Cr</span>
                 <span>Expense: {fund.expenseRatio.toFixed(2)}%</span>
                 <span>Min SIP: ₹{fund.minSIP}</span>
                 <span>Manager: {fund.fundManager}</span>
               </div>
-            </div>
+            </Link>
           ))}
         </motion.div>
       )}

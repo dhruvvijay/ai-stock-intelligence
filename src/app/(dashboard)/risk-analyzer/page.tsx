@@ -1,4 +1,6 @@
 'use client';
+import Projection from '@/components/Projection';
+import SavedItems from '@/components/SavedItems';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
@@ -66,8 +68,8 @@ export default function RiskAnalyzerPage() {
 
     // Recommendations
     const recs: string[] = [];
-    if (maxWeight > 20) recs.push(`⚠️ ${h.sort((a, b) => b.currentValue - a.currentValue)[0].stock.symbol} exceeds 20% portfolio weight. Consider rebalancing.`);
-    if (maxSectorWeight > 35) recs.push(`⚠️ ${sectors.sort((a, b) => b.percentage - a.percentage)[0].sector} sector is overweighted at ${maxSectorWeight.toFixed(0)}%.`);
+    if (maxWeight > 20) recs.push(`⚠️ ${[...h].sort((a, b) => b.currentValue - a.currentValue)[0].stock.symbol} exceeds 20% portfolio weight. Consider rebalancing.`);
+    if (maxSectorWeight > 35) recs.push(`⚠️ ${[...sectors].sort((a, b) => b.percentage - a.percentage)[0].sector} sector is overweighted at ${maxSectorWeight.toFixed(0)}%.`);
     if (h.length < 8) recs.push('💡 Portfolio has fewer than 8 stocks. Consider adding more for diversification.');
     if (h.length > 25) recs.push('💡 Portfolio has 25+ stocks. Consider consolidating to avoid over-diversification.');
     const losers = h.filter(x => x.pnlPercent < -15);
@@ -79,7 +81,7 @@ export default function RiskAnalyzerPage() {
     return {
       overallScore,
       concentrationScore, sectorScore, countScore, volatilityScore,
-      maxWeight: { symbol: h.sort((a, b) => b.currentValue - a.currentValue)[0].stock.symbol, weight: maxWeight },
+      maxWeight: { symbol: [...h].sort((a, b) => b.currentValue - a.currentValue)[0].stock.symbol, weight: maxWeight },
       recommendations: recs,
     };
   }, [portfolio]);
@@ -92,9 +94,11 @@ export default function RiskAnalyzerPage() {
         <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
           <Shield size={24} className="text-accent" /> Portfolio Risk Analyzer
         </h1>
-        <p className="text-sm text-text-secondary mt-1">AI-powered risk assessment of your portfolio</p>
+        <p className="text-sm text-text-secondary mt-1">Practice assessment based on position size, sectors, holding count and one-day moves.</p>
       </motion.div>
 
+      {analysis&&<SavedItems kind="risk" value={{score:analysis.overallScore,largest:analysis.maxWeight.symbol,weight:analysis.maxWeight.weight,holdings:portfolio?.holdings.length}} describe={v=>'Score '+v.score+'/100 · '+v.holdings+' holdings · '+v.largest+' '+v.weight.toFixed(1)+'%'}/>}
+      <Projection/>
       {!portfolio || portfolio.holdings.length === 0 ? (
         <motion.div variants={item} className="card-static p-10 text-center">
           <Shield size={48} className="text-text-muted mx-auto mb-3 opacity-30" />

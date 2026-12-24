@@ -1,9 +1,11 @@
+import {remote} from "@/lib/remote";
+import {currentUser,denied} from '@/lib/session';
 // ═══ AI CHATBOT API ═══
 // Rule-based intelligent responses + ready for OpenAI integration
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-const USER_ID = 'default-user';
+
 
 interface ChatContext {
   stocks: Array<{ symbol: string; name: string; currentPrice: number; changePercent: number; pe: number; roe: number; sector: string; marketCap: number }>;
@@ -11,7 +13,8 @@ interface ChatContext {
 }
 
 async function findRelevantStocks(query: string): Promise<ChatContext['stocks']> {
-  const keywords = query.toUpperCase().split(/\s+/);
+  const keywords = (query.toUpperCase().match(/[A-Z0-9&-]{3,}/g)||[]).filter(x=>!['ANALYZE','ABOUT','REVIEW','THE','STOCK','WHAT','HOW','SHOULD','BUY'].includes(x)).slice(0,8);
+  if(!keywords.length)return [];
   const stocks = await prisma.stock.findMany({
     where: {
       OR: [
@@ -62,28 +65,19 @@ function generateAIResponse(query: string, stocks: ChatContext['stocks']): strin
     return `## Risk Management Guide\n\n### The 1% Rule\nNever risk more than 1% of your capital on a single trade.\n\n### Position Sizing Formula\n\`\`\`\nPosition Size = (Capital × Risk%) / (Entry - Stop Loss)\n\nExample: ₹5,00,000 × 1% / ₹20 risk = 250 shares\n\`\`\`\n\n### Risk-Reward Ratio\n- Minimum 1:2 (risk ₹1 to make ₹2)\n- Even 40% win rate is profitable at 1:2\n- Best traders aim for 1:3+\n\n### Portfolio Risk Rules\n- Max 5% in single stock\n- Max 25% in single sector\n- 15-25 stocks for diversification\n- 10-20% cash reserve\n- Use stop losses on every trade\n\n### Risk Categories\n| Risk Type | Mitigation |\n|-----------|------------|\n| Market Risk | Diversification |\n| Stock Risk | Position sizing |\n| Sector Risk | Sector limits |\n| Liquidity Risk | Avoid illiquid stocks |\n| Currency Risk | Hedging |\n\n> 🛡️ *Capital preservation is more important than capital appreciation.*`;
   }
 
-  // Market overview
-  if (q.includes('market') || q.includes('nifty') || q.includes('sensex') || q.includes('today')) {
-    return `## Market Overview\n\n### Key Indices Today\n| Index | Level | Change |\n|-------|-------|--------|\n| NIFTY 50 | 24,150 | +0.85% |\n| SENSEX | 79,800 | +0.92% |\n| BANK NIFTY | 52,345 | +1.15% |\n| NIFTY IT | 38,450 | -0.45% |\n| INDIA VIX | 13.2 | -5.2% |\n\n### Market Breadth\n- Advances: 1,245 | Declines: 812 | Unchanged: 156\n- FII: Net buyers ₹2,450 Cr\n- DII: Net buyers ₹1,820 Cr\n\n### Sector Performance\n- 🟢 Banking (+1.5%), Auto (+1.2%), Pharma (+0.8%)\n- 🔴 IT (-0.5%), Metals (-0.3%)\n\n### Key Events This Week\n- RBI Policy: Thursday\n- US FOMC Minutes: Wednesday\n- Q3 Results: TCS, Infosys, HDFC Bank\n\n> 📊 *Data is indicative. Check live market for real-time updates.*`;
-  }
-
-  // Mutual funds
-  if (q.includes('mutual fund') || q.includes('best fund') || q.includes('which fund')) {
-    return `## Top Mutual Fund Recommendations\n\n### By Category\n\n#### Large Cap (Lower Risk)\n1. **Mirae Asset Large Cap Fund** — 5★, 17.5% 5Y return\n2. **SBI Blue Chip Fund** — 5★, 16.8% 5Y return\n3. **Canara Robeco Bluechip** — 5★, 16.2% 5Y return\n\n#### Mid Cap (Moderate Risk)\n1. **HDFC Mid-Cap Opportunities** — 5★, 20.5% 5Y return\n2. **Kotak Emerging Equity** — 5★, 22.5% 5Y return\n\n#### Small Cap (Higher Risk)\n1. **SBI Small Cap Fund** — 5★, 25.2% 5Y return\n2. **Nippon India Small Cap** — 5★, 28.5% 5Y return\n\n#### Tax Saving (ELSS)\n1. **Mirae Asset Tax Saver** — 5★, 18.5% 5Y return\n2. **Quant Tax Plan** — 5★, 28.5% 5Y return\n\n### How to Choose\n- Check 5Y and 10Y returns (not just 1Y)\n- Compare expense ratio (lower is better)\n- Verify fund manager track record\n- Always choose **Direct Growth** plan\n- Consistency > high returns`;
-  }
-
-  // Default intelligent response
   return `## How Can I Help?\n\nI'm your AI stock market assistant. Here's what I can help with:\n\n### 📈 Stock Analysis\nAsk me about any stock: *"Analyze Reliance"*, *"How is TCS?"*, *"Tell me about HDFC Bank"*\n\n### 📊 Technical Analysis\n*"Explain RSI"*, *"What is MACD?"*, *"How to read candlestick patterns?"*\n\n### 💼 Portfolio Advice\n*"Help me build a portfolio"*, *"How to diversify?"*, *"Asset allocation strategy"*\n\n### 🏦 Mutual Funds\n*"Best large cap funds?"*, *"SIP recommendations"*, *"Which ELSS to invest?"*\n\n### 🛡️ Risk Management\n*"How to manage risk?"*, *"Position sizing"*, *"Stop loss strategies"*\n\n### 📰 Market Updates\n*"Market overview"*, *"Nifty analysis"*, *"Sector performance"*\n\n### 📚 Learning\n*"Explain support and resistance"*, *"What is PE ratio?"*, *"Swing trading guide"*\n\n> Just type your question and I'll provide detailed, actionable insights!`;
 }
 
 export async function GET() {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const messages = await prisma.chatMessage.findMany({
       where: { userId: USER_ID },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    return NextResponse.json({ messages });
+    return NextResponse.json({ messages:messages.reverse(),modelAvailable:Boolean(process.env.OPENAI_API_KEY) });
   } catch (error) {
     console.error('Chat GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch messages' }, { status: 500 });
@@ -91,33 +85,47 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const USER_ID=(await currentUser(true))?.id;
+  if(!USER_ID)return denied();
   try {
     const body = await request.json();
     const { message } = body;
 
-    if (!message) return NextResponse.json({ error: 'Message required' }, { status: 400 });
+    if (typeof message!=='string'|| !message.trim() || message.length>2000) return NextResponse.json({ error: 'Message required' }, { status: 400 });
 
-    // Save user message
-    await prisma.chatMessage.create({
-      data: { userId: USER_ID, role: 'user', content: message },
+    const stocks=await findRelevantStocks(message);
+    let response:string;
+    if(body.useModel===true){
+      const key=process.env.OPENAI_API_KEY;
+      if(!key)return NextResponse.json({error:'AI provider is unavailable.'},{status:503});
+      const result=await remote('https://api.openai.com/v1/responses',{
+        method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+        signal:AbortSignal.timeout(25000),
+        body:JSON.stringify({
+          model:process.env.OPENAI_MODEL||'gpt-4.1-mini',store:false,max_output_tokens:800,
+          instructions:'You are a financial educator. Label all supplied market figures as simulated. Cite symbols. Never claim live access, promise returns or invent facts. Do not provide personalized trading instructions.',
+          input:JSON.stringify({question:message,sampleStocks:stocks})
+        })
+      });
+      if(!result.ok)return NextResponse.json({error:'AI provider could not respond.'},{status:502});
+      const output=await result.json() as {output?:{type:string,content?:{type:string,text:string}[]}[]};
+      response=output.output?.find((row:{type:string})=>row.type==='message')?.content?.find((part:{type:string})=>part.type==='output_text')?.text||'';
+      if(!response)return NextResponse.json({error:'No answer available.'},{status:502});
+    }else if(/portfolio|my holdings/i.test(message)){
+      const holdings=await prisma.portfolioHolding.findMany({where:{userId:USER_ID},include:{stock:true}});
+      const cost=holdings.reduce((s,h)=>s+h.quantity*h.avgPrice,0);
+      const value=holdings.reduce((s,h)=>s+h.quantity*h.stock.currentPrice,0);
+      response=holdings.length?'## Your practice portfolio\n\n'+holdings.length+' positions · Cost ₹'+cost.toFixed(2)+' · Sample value ₹'+value.toFixed(2)+' · Unrealized P&L ₹'+(value-cost).toFixed(2)+'\n\n'+holdings.map(h=>'- '+h.stock.symbol+' · '+h.quantity+' shares · '+(100*h.quantity*h.stock.currentPrice/value).toFixed(1)+'% of value').join('\n'):'Add a holding on the Portfolio page, then ask about your portfolio here.';
+    }else if(/market overview|nifty|sensex/i.test(message)){
+      const [total,up,down]=await Promise.all([prisma.stock.count(),prisma.stock.count({where:{changePercent:{gt:0}}}),prisma.stock.count({where:{changePercent:{lt:0}}})]);
+      response='## Sample market breadth\n\nOf '+total+' sample stocks, '+up+' advanced, '+down+' declined, and '+(total-up-down)+' were unchanged. Live index values are unavailable.';
+    }else if(/mutual fund/i.test(message)){
+      response='Compare funds with the same mandate and benchmark. Review fees, exit loads, minimum contributions, risk and diversification. The Mutual Funds page shows practice data. Use the SIP Planner to explore different return assumptions.';
+    }else response=generateAIResponse(message,stocks);
+    const assistantMessage=await prisma.$transaction(async tx=>{
+      await tx.chatMessage.create({data:{userId:USER_ID,role:'user',content:message}});
+      return tx.chatMessage.create({data:{userId:USER_ID,role:'assistant',content:response,metadata:JSON.stringify({model:body.useModel===true,relatedStocks:stocks.map(s=>s.symbol)})}});
     });
-
-    // Find relevant stocks
-    const stocks = await findRelevantStocks(message);
-
-    // Generate response
-    const response = generateAIResponse(message, stocks);
-
-    // Save assistant response
-    const assistantMessage = await prisma.chatMessage.create({
-      data: {
-        userId: USER_ID,
-        role: 'assistant',
-        content: response,
-        metadata: JSON.stringify({ relatedStocks: stocks.map(s => s.symbol) }),
-      },
-    });
-
     return NextResponse.json({
       message: assistantMessage,
       relatedStocks: stocks,
@@ -129,6 +137,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE() {
+  const USER_ID=(await currentUser(true))?.id;
+  if(!USER_ID)return denied();
   try {
     await prisma.chatMessage.deleteMany({ where: { userId: USER_ID } });
     return NextResponse.json({ success: true });

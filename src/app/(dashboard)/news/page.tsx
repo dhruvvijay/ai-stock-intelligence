@@ -1,4 +1,6 @@
 'use client';
+import Headlines from '@/components/Headlines';
+import SaveButton from '@/components/SaveButton';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -33,6 +35,7 @@ export default function NewsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
+  useEffect(()=>{setSearchInput(new URLSearchParams(location.search).get('q')||'')},[]);
   const fetchNews = useCallback(async () => {
     setLoading(true);
     try {
@@ -64,11 +67,11 @@ export default function NewsPage() {
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-4">
       <motion.div variants={item}>
         <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
-          <Newspaper size={24} className="text-accent" /> AI-Powered News
+          <Newspaper size={24} className="text-accent" /> Market News
         </h1>
-        <p className="text-sm text-text-secondary mt-1">Real-time market news with AI sentiment analysis</p>
       </motion.div>
 
+      <Headlines/>
       {/* Filters */}
       <motion.div variants={item} className="card-static p-4 space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -104,7 +107,7 @@ export default function NewsPage() {
       ) : (
         <motion.div variants={item} className="space-y-3">
           {articles.map(article => (
-            <div key={article.id} className="card group p-5 hover:border-accent/20 transition-all cursor-pointer">
+            <div key={article.id} className="card group p-5 hover:border-accent/20 transition-all">
               <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
@@ -118,9 +121,10 @@ export default function NewsPage() {
                     <span className="flex items-center gap-1 text-[10px] text-text-muted"><Clock size={10} />{timeAgo(article.publishedAt)}</span>
                   </div>
                   <h3 className="text-base font-bold text-text-primary group-hover:text-accent transition-colors">{article.title}</h3>
-                  <p className="text-sm text-text-secondary mt-1 line-clamp-2">{article.summary}</p>
-                  <div className="mt-3 flex items-center gap-4">
-                    <span className="text-xs text-text-muted font-medium">{article.source}</span>
+                  <p className="text-sm text-text-secondary mt-1">{article.summary}</p>
+                  {article.content&&article.content!==article.summary&&<details className="text-sm my-3"><summary className="cursor-pointer text-accent">Read article</summary><p className="mt-2">{article.content}</p></details>}
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <SaveButton kind="news" target={article.id}/><span className="text-xs text-text-muted font-medium">{article.source}</span>
                     <span className="flex items-center gap-1 text-xs">
                       <Sparkles size={10} className="text-accent" />
                       Impact: <span className={cn('font-bold', article.aiImpactScore > 0 ? 'text-emerald-400' : article.aiImpactScore < 0 ? 'text-red-400' : 'text-text-secondary')}>

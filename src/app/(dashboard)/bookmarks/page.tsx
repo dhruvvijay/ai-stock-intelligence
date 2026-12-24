@@ -84,28 +84,28 @@ export default function BookmarksPage() {
               )}
 
               {bm.type === 'fund' && bm.fund && (
-                <Link href="/mutual-funds" className="flex-1 min-w-0">
+                <Link href={`/mutual-funds/${bm.fund.id}`} className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-text-primary group-hover:text-accent truncate">{(bm.fund as Record<string, unknown>).name as string}</p>
                   <p className="text-[10px] text-text-muted">{(bm.fund as Record<string, unknown>).category as string}</p>
                 </Link>
               )}
 
               {bm.type === 'news' && bm.news && (
-                <Link href="/news" className="flex-1 min-w-0">
+                <Link href={"/news?q="+encodeURIComponent(bm.news.title)} className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-text-primary group-hover:text-accent line-clamp-1">{bm.news.title}</p>
                   <p className="text-[10px] text-text-muted">{bm.news.source}</p>
                 </Link>
               )}
 
               {bm.type === 'module' && bm.module && (
-                <Link href="/learn" className="flex-1 min-w-0">
+                <Link href={"/learn?module="+bm.module.id} className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-text-primary group-hover:text-accent">{(bm.module as Record<string, unknown>).title as string}</p>
                   <p className="text-[10px] text-text-muted">{(bm.module as Record<string, unknown>).difficulty as string}</p>
                 </Link>
               )}
 
               <button onClick={() => handleRemove(bm.id)}
-                className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 shrink-0">
+                className="text-text-muted hover:text-red-400 transition-colors  shrink-0">
                 <Trash2 size={14} />
               </button>
             </div>

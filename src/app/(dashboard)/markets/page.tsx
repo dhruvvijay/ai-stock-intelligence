@@ -39,7 +39,8 @@ export default function MarketsPage() {
         <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
           <Activity size={24} className="text-accent" /> Markets
         </h1>
-        <p className="text-sm text-text-secondary mt-1">Live market overview and sector analysis</p>
+        <a className="text-sm text-accent" href="/compare">Explore NSE and BSE history →</a>
+        <p className="text-sm text-text-secondary mt-1">Sample market overview and sector analysis</p>
       </motion.div>
 
       {/* Index Cards */}

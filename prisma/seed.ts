@@ -7,36 +7,15 @@ import { generateAllMutualFunds } from './seed-data/mutual-funds.js';
 import { generateAllNews } from './seed-data/news.js';
 import { generateLearningModules } from './seed-data/learning.js';
 
-const adapter = new PrismaBetterSqlite3({ url: 'file:./dev.db' });
+const adapter = new PrismaBetterSqlite3({ url: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
   console.log('🚀 Starting production seed...\n');
 
-  // ── Clean existing data ──
-  console.log('🧹 Cleaning existing data...');
-  await prisma.quizQuestion.deleteMany();
-  await prisma.learningProgress.deleteMany();
-  await prisma.lesson.deleteMany();
-  await prisma.learningModule.deleteMany();
-  await prisma.newsStock.deleteMany();
-  await prisma.newsArticle.deleteMany();
-  await prisma.watchlistItem.deleteMany();
-  await prisma.watchlist.deleteMany();
-  await prisma.bookmark.deleteMany();
-  await prisma.portfolioHolding.deleteMany();
-  await prisma.chatMessage.deleteMany();
-  await prisma.riskProfile.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.priceHistory.deleteMany();
-  await prisma.quarterlyResult.deleteMany();
-  await prisma.mutualFund.deleteMany();
-  await prisma.stock.deleteMany();
-  await prisma.user.deleteMany();
-  console.log('✅ Clean complete\n');
-
-  // ── Create default user ──
-  console.log('👤 Creating default user...');
+  if(await prisma.user.count() || await prisma.stock.count()){
+    throw new Error('Seed requires an empty database. Existing records were left intact.');
+  }
   const user = await prisma.user.create({
     data: {
       id: 'default-user',

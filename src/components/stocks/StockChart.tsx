@@ -23,6 +23,7 @@ function calculateSMA(data: StockPrice[], period: number): { time: string; value
 }
 
 function calculateEMA(data: StockPrice[], period: number): { time: string; value: number }[] {
+  if(data.length<period)return [];
   const result: { time: string; value: number }[] = [];
   const multiplier = 2 / (period + 1);
   let ema = data.slice(0, period).reduce((s, d) => s + d.close, 0) / period;
@@ -234,7 +235,7 @@ export default function StockChart({ data, chartType, indicators, height = 500 }
     <div className="relative">
       {/* Crosshair Data Overlay */}
       {crosshairData && (
-        <div className="absolute left-4 top-4 z-10 flex items-center gap-4 rounded-lg bg-bg-card/90 px-3 py-1.5 text-[11px] backdrop-blur-sm border border-border">
+        <div className="absolute left-4 right-4 top-4 pointer-events-none z-10 flex flex-wrap items-center gap-2 rounded-lg bg-bg-card/90 px-3 py-1.5 text-[11px] backdrop-blur-sm border border-border">
           <span className="text-text-muted">O: <span className="text-text-primary font-medium">{crosshairData.open.toFixed(2)}</span></span>
           <span className="text-text-muted">H: <span className="text-emerald-400 font-medium">{crosshairData.high.toFixed(2)}</span></span>
           <span className="text-text-muted">L: <span className="text-red-400 font-medium">{crosshairData.low.toFixed(2)}</span></span>

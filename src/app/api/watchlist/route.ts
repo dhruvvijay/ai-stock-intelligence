@@ -1,10 +1,13 @@
+import {currentUser,denied} from '@/lib/session';
 // ═══ WATCHLIST CRUD API ═══
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-const USER_ID = 'default-user';
+
 
 export async function GET() {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const watchlists = await prisma.watchlist.findMany({
       where: { userId: USER_ID },
@@ -32,9 +35,20 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const USER_ID=(await currentUser(true))?.id;
+  if(!USER_ID)return denied();
   try {
     const body = await request.json();
-    const { action } = body;
+    const { action, watchlistId, name, symbol } = body;
+    if (action !== 'create-list') {
+      if (typeof watchlistId !== 'string' || !watchlistId) return NextResponse.json({ error: 'List required' }, { status: 400 });
+      const list = await prisma.watchlist.findFirst({where:{id:watchlistId,userId:USER_ID}});
+      if (!list) return NextResponse.json({ error: 'List not found' }, { status: 404 });
+    }
+    if (['create-list','rename-list'].includes(action) && (typeof name !== 'string' || !name.trim() || name.length>80))
+      return NextResponse.json({ error: 'Enter a name up to 80 characters' }, { status: 400 });
+    if (['add-stock','remove-stock'].includes(action) && (typeof symbol !== 'string' || !symbol.trim()))
+      return NextResponse.json({ error: 'Symbol required' }, { status: 400 });
 
     if (action === 'create-list') {
       const { name } = body;
@@ -71,13 +85,13 @@ export async function POST(request: NextRequest) {
 
     if (action === 'rename-list') {
       const { watchlistId, name } = body;
-      const updated = await prisma.watchlist.update({ where: { id: watchlistId }, data: { name } });
+      const updated = await prisma.watchlist.update({ where: { id: watchlistId, userId:USER_ID }, data: { name } });
       return NextResponse.json({ watchlist: updated });
     }
 
     if (action === 'delete-list') {
       const { watchlistId } = body;
-      await prisma.watchlist.delete({ where: { id: watchlistId } });
+      await prisma.watchlist.delete({ where: { id: watchlistId, userId:USER_ID } });
       return NextResponse.json({ success: true });
     }
 

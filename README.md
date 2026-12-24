@@ -1,152 +1,55 @@
-# 🚀 AI Stock Intelligence Platform
+# StockAI
 
-A full-stack AI-powered stock market analysis platform built with Next.js, TypeScript, Prisma, and SQLite. Features real-time market data, AI-powered stock recommendations, portfolio management, and interactive learning modules.
+StockAI is a Next.js 16 / React 19 practice app for researching Indian equities and mutual funds. It uses Prisma 7 and a single persistent SQLite file. Each signed-in user has separate records keyed by account ID. Stock, fund, lesson and news reference data are shared.
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
-![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38B2AC?style=flat-square&logo=tailwind-css)
+See [the deployment guide](LAUNCH.md) for the single-host release, launch gates and backup procedures.
 
-## ✨ Features
+## Local setup
 
-### 📊 Market Intelligence
-- **Live Dashboard** — Market indices (NIFTY 50, SENSEX, BANK NIFTY), sector performance, top gainers/losers
-- **Stock Screener** — Multi-criteria filtering with 7 preset strategies (Value, Growth, Dividend, etc.)
-- **Technical Analysis** — RSI, MACD, SMA/EMA, Bollinger Bands, candlestick pattern detection
-- **Markets Overview** — Sector heatmaps, most active stocks, breadth indicators
+Use Node.js 24 and npm. For a new installation, run the following from the repository root. The commands preserve existing files.
 
-### 🤖 AI-Powered Insights
-- **AI Stock Analyst** — Chat-based assistant for stock analysis, portfolio advice, and market education
-- **AI Recommendations** — Automated buy/sell/hold signals with confidence scores, targets, and stop losses
-- **Sentiment Analysis** — AI-analyzed news with bullish/bearish probability scores
-- **Risk Analyzer** — Portfolio risk scoring with concentration, sector bias, and volatility metrics
-
-### 💼 Portfolio & Tracking
-- **Portfolio Management** — Add/remove holdings, real-time P&L, sector distribution, XIRR
-- **Watchlist** — Multiple watchlists with add/remove/rename functionality
-- **Bookmarks** — Save stocks, funds, news articles, and learning modules
-- **SIP Calculator** — SIP/Lumpsum planner with step-up comparison and growth milestones
-
-### 📰 Research & Learning
-- **AI News Digest** — 200+ news articles with AI sentiment and impact scoring
-- **Learning Center** — 20 structured modules with quizzes, progress tracking
-- **Mutual Funds Explorer** — 500+ funds with filters, ratings, and performance data
-
-### 🔍 500+ Indian Stocks
-- 761 stocks across all sectors (IT, Banking, Pharma, Auto, FMCG, etc.)
-- 85,000+ historical price records
-- Fundamental data: P/E, P/B, ROE, ROCE, D/E, EPS, Dividend Yield
-- Shareholding data: Promoter, FII, DII, Retail holdings
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| **Framework** | Next.js 16 (App Router, Turbopack) |
-| **Language** | TypeScript 5 |
-| **Database** | SQLite via Prisma 7 |
-| **Styling** | Tailwind CSS 4 |
-| **Animations** | Framer Motion |
-| **State** | Zustand |
-| **Icons** | Lucide React |
-
-## 📦 Getting Started
-
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/ai-stock-intelligence.git
-cd ai-stock-intelligence
-
-# Install dependencies
-npm install
-
-# Generate Prisma client
-npx prisma generate
-
-# Seed the database (creates dev.db with 761 stocks, 500+ MFs, 200+ news, 20 learning modules)
-npx tsx prisma/seed.ts
-
-# Start development server
+```sh
+cp -n .env.example .env
+cp -n dev.db accounts.db
+npm ci
+npx prisma migrate deploy
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open http://localhost:3000/login and choose **Create account**. Use a unique password of 10–128 characters. The sample records in the bundled database belong to an inaccessible demonstration account. New users start with an empty portfolio and one empty watchlist.
 
-### Environment Variables
+For an existing installation, back up the runtime database, confirm DATABASE_URL points to the correct file, and apply pending migrations. Keep the runtime file outside version control. The bundled dev.db is a tracked sample and must never hold personal data. The optional seed refuses a database that already contains users or stocks. It is unnecessary for the bundled sample.
 
-Create a `.env` file in the root:
+## Running the preview
 
-```env
-DATABASE_URL="file:./dev.db"
+Run `npm run build` followed by `npm start`. Use HTTPS for production cookies. A single Node server with a writable persistent volume is required. Ephemeral serverless storage will lose data. Keep private backups, verify restores and restrict file permissions. For a public or multi-instance deployment, migrate to managed durable storage, configure verified email and recovery, shared throttling and operational monitoring, and audit the deployment before accepting financial information.
+
+Passwords use salted scrypt. Sessions use random tokens stored as hashes in the database. The normal sign-in flow verifies a seven-day HTTP-only cookie before navigation. If the browser does not return the cookie, the client reauthenticates with the submitted password to request a separate one-hour tab session. This fallback uses sessionStorage and the X-StockAI-Session header. It survives a refresh, but closing the tab normally clears it. Unlike the cookie it is accessible to same-origin JavaScript. Never log the header or add untrusted scripts. Private API handlers check the session on each request. Dashboard HTML contains no private records. Logout revokes the current token. A password change revokes all sessions. Generate a one-time offline recovery code in Settings. Email verification, mailbox recovery and Google login require provider configuration. Settings also offers JSON export and password-confirmed account deletion.
+
+## Practice workflows
+
+- Add stock purchases at the price paid. Repeat purchases update weighted average cost. Sales use that cost for realized profit and loss. Edit and remove are accounting corrections. Fees, tax, corporate actions and fund transactions are outside this ledger.
+- Save watchlists, stock and fund bookmarks, news and learning modules. Save and load SIP scenarios and screen filters. The SIP calculator assumes contributions at the beginning of each month and a nominal annual rate divided by 12.
+- Risk snapshots summarize position size and a heuristic score. These are educational and do not measure future loss.
+- Price alerts check sample prices or delayed NSE closes on startup, on the alerts page, on creation and by manual request. Triggered alerts create a single in-app notification. Compose includes scheduled checks. Verified users can opt into configured email delivery.
+- Local chat can summarize the signed-in portfolio. If OPENAI_API_KEY is configured, an optional control sends the current question and matching sample securities to the OpenAI Responses API. OPENAI_MODEL defaults to gpt-4.1-mini. Account records and history are not automatically attached. Do not include sensitive data in the question.
+- The practice dashboard, screener, recommendations and stock detail use seeded examples. Research & Compare offers separate provider histories, aligned performance metrics and an educational moving-average simulation. News labels publisher headlines separately. The Transaction Book records dated stock and fund transactions, fees, dividends and splits with CSV import and export, valuations and XIRR. No licensed live feeds are connected. Do not use these figures for trading decisions.
+
+## Tests
+
+Run `node --test tests/math.test.mjs` for projections and indicators. For the API suite use a unique disposable copy of dev.db. Never point the test service at a real account database. Example for a POSIX shell after building the app
+
+```sh
+mkdir -p .test-data
+testdb=$(mktemp "$PWD/.test-data/stockai-XXXXXX.db")
+cp dev.db "$testdb"
+export DATABASE_URL="file:$testdb"
+npx prisma migrate deploy
+npm start -- -H 127.0.0.1 -p 3102
 ```
 
-## 📁 Project Structure
+From a second terminal run `TEST_DISPOSABLE_DB=yes node --test tests/*.test.mjs`. The suite creates unique accounts, orders and other private records in that disposable database. The Node 24 test runner may print a module type warning for direct TypeScript imports.
 
-```
-src/
-├── app/
-│   ├── (auth)/login/          # Login page
-│   ├── (dashboard)/           # All dashboard pages
-│   │   ├── page.tsx           # Dashboard
-│   │   ├── stocks/            # Stocks list + [symbol] detail
-│   │   ├── portfolio/         # Portfolio management
-│   │   ├── watchlist/         # Watchlist management
-│   │   ├── news/              # AI-powered news
-│   │   ├── learn/             # Learning center
-│   │   ├── ai-assistant/      # AI chat
-│   │   ├── mutual-funds/      # MF explorer
-│   │   ├── screener/          # Stock screener
-│   │   ├── markets/           # Markets overview
-│   │   ├── technical-analysis/# TA dashboard
-│   │   ├── risk-analyzer/     # Risk analysis
-│   │   ├── ai-recommendations/# AI picks
-│   │   ├── bookmarks/         # Saved items
-│   │   ├── sip-planner/       # SIP calculator
-│   │   └── settings/          # User settings
-│   └── api/                   # 14 API routes
-│       ├── dashboard/
-│       ├── stocks/
-│       ├── portfolio/
-│       ├── watchlist/
-│       ├── bookmarks/
-│       ├── mutual-funds/
-│       ├── news/
-│       ├── learn/
-│       ├── chat/
-│       ├── search/
-│       ├── screener/
-│       └── notifications/
-├── components/
-│   ├── layout/                # Sidebar, TopNavbar
-│   └── stocks/                # StockChart component
-├── lib/
-│   ├── api.ts                 # Centralized API service layer
-│   ├── prisma.ts              # Prisma client singleton
-│   ├── utils.ts               # Utility functions
-│   └── animations.ts          # Framer Motion variants
-├── store/                     # Zustand stores
-├── types/                     # TypeScript types
-└── data/                      # Legacy mock data (unused)
+## Credits
 
-prisma/
-├── schema.prisma              # Database schema (15 models)
-└── seed.ts                    # Database seeding script
-```
-
-## 🗃️ Database Schema
-
-15 Prisma models: `User`, `Stock`, `PriceHistory`, `PortfolioHolding`, `Watchlist`, `WatchlistItem`, `Bookmark`, `MutualFund`, `NewsArticle`, `NewsStockRelation`, `LearningModule`, `Lesson`, `QuizQuestion`, `LearningProgress`, `ChatMessage`, `RiskProfile`, `Notification`
-
-## 📄 License
-
-MIT License — feel free to use, modify, and distribute.
-
-## 🙏 Credits
-
-Built with ❤️ by **Dhruv Vijay**
+Original project by Dhruv Vijay. See IMPLEMENTATION_PLAN.md and IMPLEMENTATION_PROGRESS.md for status and limitations.

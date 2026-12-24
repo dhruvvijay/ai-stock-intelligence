@@ -19,29 +19,7 @@ function calculateEMA(prices: number[], period: number): number {
   return ema;
 }
 
-function calculateRSI(prices: number[], period: number = 14): number {
-  if (prices.length < period + 1) return 50;
-  const changes = [];
-  for (let i = 1; i < prices.length; i++) {
-    changes.push(prices[i] - prices[i - 1]);
-  }
-  const recentChanges = changes.slice(-period);
-  const gains = recentChanges.filter(c => c > 0);
-  const losses = recentChanges.filter(c => c < 0).map(c => Math.abs(c));
-  const avgGain = gains.length > 0 ? gains.reduce((a, b) => a + b, 0) / period : 0;
-  const avgLoss = losses.length > 0 ? losses.reduce((a, b) => a + b, 0) / period : 0.001;
-  const rs = avgGain / avgLoss;
-  return +(100 - 100 / (1 + rs)).toFixed(2);
-}
-
-function calculateMACD(prices: number[]) {
-  const ema12 = calculateEMA(prices, 12);
-  const ema26 = calculateEMA(prices, 26);
-  const macdLine = +(ema12 - ema26).toFixed(2);
-  // Signal line approximation
-  const signal = +(macdLine * 0.8).toFixed(2);
-  return { macdLine, signal, histogram: +(macdLine - signal).toFixed(2) };
-}
+import {calculateRSI,calculateMACD} from '@/lib/indicators';
 
 function detectCandlestickPatterns(ohlcv: Array<{ open: number; high: number; low: number; close: number }>) {
   if (ohlcv.length < 3) return [];
@@ -99,7 +77,7 @@ function detectCandlestickPatterns(ohlcv: Array<{ open: number; high: number; lo
 }
 
 // ── AI Recommendation Engine ──
-function generateRecommendation(stock: Record<string, unknown>, rsi: number, macd: { macdLine: number; histogram: number }, sma20: number, sma50: number, sma200: number) {
+function generateRecommendation(stock: Record<string, unknown>, rsi: number, macd: { macdLine: number; histogram: number }, sma20: number, sma50: number, sma200: number|null) {
   const price = stock.currentPrice as number;
   let score = 50; // Neutral start
   const reasons: string[] = [];
@@ -112,19 +90,19 @@ function generateRecommendation(stock: Record<string, unknown>, rsi: number, mac
   else { reasons.push(`RSI at ${rsi} — Neutral momentum zone`); }
 
   // MACD Analysis
-  if (macd.macdLine > 0 && macd.histogram > 0) { score += 10; reasons.push('MACD bullish crossover with rising histogram'); }
-  else if (macd.macdLine < 0 && macd.histogram < 0) { score -= 10; reasons.push('MACD bearish with falling histogram'); }
-  else if (macd.histogram > 0) { score += 5; reasons.push('MACD histogram turning positive — momentum improving'); }
+  if (macd.macdLine > 0 && macd.histogram > 0) { score += 10; reasons.push('MACD above zero and above its signal line'); }
+  else if (macd.macdLine < 0 && macd.histogram < 0) { score -= 10; reasons.push('MACD below zero and below its signal line'); }
+  else if (macd.histogram > 0) { score += 5; reasons.push('MACD above its signal line'); }
 
   // Moving Average Analysis
-  if (price > sma20 && price > sma50 && price > sma200) { score += 12; reasons.push('Price above all key moving averages — strong uptrend'); }
+  if (price > sma20 && price > sma50 && sma200!==null && price > sma200) { score += 12; reasons.push('Price above all key moving averages — strong uptrend'); }
   else if (price > sma20 && price > sma50) { score += 8; reasons.push('Price above SMA20 and SMA50 — medium-term uptrend'); }
-  else if (price < sma20 && price < sma50 && price < sma200) { score -= 12; reasons.push('Price below all moving averages — downtrend'); }
+  else if (price < sma20 && price < sma50 && sma200!==null && price < sma200) { score -= 12; reasons.push('Price below all moving averages — downtrend'); }
   else if (price < sma20 && price < sma50) { score -= 8; reasons.push('Price below SMA20 and SMA50 — weakening trend'); }
 
   // Golden/Death Cross
-  if (sma50 > sma200) { score += 5; reasons.push('Golden Cross active (SMA50 > SMA200) — bullish long-term'); }
-  else if (sma50 < sma200) { score -= 5; reasons.push('Death Cross active (SMA50 < SMA200) — bearish long-term'); }
+  if (sma200!==null && sma50 > sma200) { score += 5; reasons.push('Longer-term average alignment (SMA50 > SMA200) — bullish long-term'); }
+  else if (sma200!==null && sma50 < sma200) { score -= 5; reasons.push('Longer-term average alignment (SMA50 < SMA200) — bearish long-term'); }
 
   // Fundamental Analysis
   const pe = stock.pe as number;
@@ -157,8 +135,8 @@ function generateRecommendation(stock: Record<string, unknown>, rsi: number, mac
     stopLoss: +stopLoss.toFixed(2),
     riskRewardRatio: +((targetUpside - price) / (price - stopLoss)).toFixed(2),
     reasons,
-    bullScenario: { probability: Math.min(score + 10, 90), target: +(price * 1.2).toFixed(2), reason: 'Sustained buying with positive momentum and strong fundamentals' },
-    bearScenario: { probability: Math.min(100 - score + 10, 90), target: +(price * 0.85).toFixed(2), reason: 'Profit booking, sector rotation, or broader market weakness' },
+    bullScenario: { target: +(price * 1.2).toFixed(2), reason: 'Sustained buying with positive momentum and strong fundamentals' },
+    bearScenario: { target: +(price * 0.85).toFixed(2), reason: 'Profit booking, sector rotation, or broader market weakness' },
   };
 }
 
@@ -193,7 +171,7 @@ export async function GET(
     const macd = calculateMACD(closePrices);
     const sma20 = calculateSMA(closePrices, 20);
     const sma50 = calculateSMA(closePrices, 50);
-    const sma200 = calculateSMA(closePrices, 200);
+    const sma200 = closePrices.length>=200?calculateSMA(closePrices,200):null;
     const ema12 = calculateEMA(closePrices, 12);
     const ema26 = calculateEMA(closePrices, 26);
 
@@ -239,7 +217,7 @@ export async function GET(
       technicals: {
         rsi,
         macd,
-        sma: { sma20: +sma20.toFixed(2), sma50: +sma50.toFixed(2), sma200: +sma200.toFixed(2) },
+        sma: { sma20: +sma20.toFixed(2), sma50: +sma50.toFixed(2), sma200: sma200===null?null:+sma200.toFixed(2) },
         ema: { ema12: +ema12.toFixed(2), ema26: +ema26.toFixed(2) },
         bollingerBands: { upper: bollingerUpper, middle: +sma20.toFixed(2), lower: bollingerLower },
         patterns,

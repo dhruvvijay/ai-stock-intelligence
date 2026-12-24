@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/store/app-store';
 import { cn } from '@/lib/utils';
-import { searchAPI, notificationsAPI, type SearchResult, type NotificationItem } from '@/lib/api';
+import { accountChannel, fetchJSON, account, type Profile, searchAPI, notificationsAPI, type SearchResult, type NotificationItem } from '@/lib/api';
 
 const navLinks = [
   { href: '/', label: 'Dashboard' },
@@ -21,10 +21,18 @@ const navLinks = [
   { href: '/ai-assistant', label: 'AI Assistant', icon: Sparkles },
 ];
 
-export default function TopNavbar() {
+export default function TopNavbar({profile}:{profile:Profile}) {
   const pathname = usePathname();
   const router = useRouter();
   const { toggleSidebar, theme, setTheme, setSearchOpen, searchOpen } = useAppStore();
+  useEffect(()=>{
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload()};
+    window.addEventListener('pageshow',restore);
+    let channel:BroadcastChannel|undefined;
+    try{channel=accountChannel()}catch{/* Storage-restricted browser */}
+    if(channel)channel.onmessage=()=>location.reload();
+    return ()=>{if(channel)channel.onmessage=null;window.removeEventListener('pageshow',restore)};
+  },[setTheme]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [showSearch, setShowSearch] = useState(false);
@@ -66,28 +74,34 @@ export default function TopNavbar() {
 
   // Fetch notifications on mount
   useEffect(() => {
-    notificationsAPI.get().then(res => {
+    const refresh=()=>notificationsAPI.get().then(res => {
       setNotifications(res.notifications);
       setUnreadCount(res.unreadCount);
     }).catch(() => {});
+    fetchJSON('/api/alerts',{method:'POST',body:JSON.stringify({action:'check'})}).then(refresh).catch(console.error);
+    window.addEventListener('notifications',refresh);
+    return ()=>window.removeEventListener('notifications',refresh);
   }, []);
 
+  const [selected,setSelected]=useState(0);
+  const [searching,setSearching]=useState(false);
   // Debounced search
   useEffect(() => {
+    let active=true;setSelected(0);setSearching(Boolean(searchQuery));setSearchResults([]);
     if (searchQuery.length < 1) { setSearchResults([]); return; }
     const timer = setTimeout(() => {
-      searchAPI.global(searchQuery).then(res => setSearchResults(res.results)).catch(() => {});
+      searchAPI.global(searchQuery).then(res => {if(active)setSearchResults(res.results)}).catch(console.error).finally(()=>{if(active)setSearching(false)});
     }, 200);
-    return () => clearTimeout(timer);
+    return () => {active=false;clearTimeout(timer)};
   }, [searchQuery]);
 
   const handleSearchSelect = (result: SearchResult) => {
     setShowSearch(false);
     setSearchQuery('');
     if (result.type === 'stock') router.push(`/stocks/${result.symbol || result.title}`);
-    else if (result.type === 'fund') router.push('/mutual-funds');
-    else if (result.type === 'news') router.push('/news');
-    else if (result.type === 'module') router.push('/learn');
+    else if (result.type === 'fund') router.push('/mutual-funds/'+result.id);
+    else if (result.type === 'news') router.push('/news?q='+encodeURIComponent(result.title));
+    else if (result.type === 'module') router.push('/learn?module='+result.id);
   };
 
   const handleMarkAllRead = async () => {
@@ -96,8 +110,9 @@ export default function TopNavbar() {
     setUnreadCount(0);
   };
 
-  const toggleTheme = () => {
+  const toggleTheme = async () => {
     const next = theme === 'dark' ? 'light' : 'dark';
+    await account({action:'preferences',data:{theme:next}});
     setTheme(next);
     document.documentElement.classList.toggle('dark', next === 'dark');
   };
@@ -118,7 +133,7 @@ export default function TopNavbar() {
         {/* Left Section */}
         <div className="flex items-center gap-2 lg:gap-6">
           <button
-            onClick={toggleSidebar}
+            aria-label="Toggle sidebar" onClick={toggleSidebar}
             className="rounded-lg p-2 transition-colors hover:bg-white/5 lg:hidden"
           >
             <Menu size={20} className="text-text-secondary" />
@@ -154,13 +169,13 @@ export default function TopNavbar() {
         </div>
 
         {/* Center - Search */}
-        <div className="relative mx-4 hidden max-w-md flex-1 md:block" ref={searchRef}>
+        <div className="mx-1 md:mx-4 md:relative max-w-md flex-1" ref={searchRef}>
           <div
-            className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-bg-card px-4 py-2.5 transition-all hover:border-accent/30 hover:bg-bg-card-hover"
+            role="button" tabIndex={0} aria-label="Search" onKeyDown={e=>{if(e.key==="Enter")setShowSearch(true)}} className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-bg-card px-4 py-2.5 transition-all hover:border-accent/30 hover:bg-bg-card-hover"
             onClick={() => setShowSearch(true)}
           >
             <Search size={16} className="text-text-muted" />
-            <span className="flex-1 text-sm text-text-muted">
+            <span className="flex-1 text-sm text-text-muted hidden md:block">
               Search stocks, mutual funds, sectors...
             </span>
             <kbd className="hidden rounded-md border border-border bg-bg-secondary px-2 py-0.5 text-[10px] font-medium text-text-muted lg:inline-block">
@@ -174,15 +189,24 @@ export default function TopNavbar() {
                 initial={{ opacity: 0, y: -8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                className="absolute left-0 right-0 top-full mt-2 overflow-hidden rounded-2xl border border-border bg-bg-card shadow-2xl backdrop-blur-xl"
+                className="absolute left-2 right-2 md:left-0 md:right-0 top-full mt-2 overflow-hidden rounded-2xl border border-border bg-bg-card shadow-2xl backdrop-blur-xl"
               >
                 <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                   <Search size={18} className="text-text-muted" />
                   <input
                     type="text"
                     placeholder="Search stocks, mutual funds, companies..."
-                    className="flex-1 bg-transparent text-sm text-text-primary placeholder-text-muted outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder-text-muted outline-none"
                     value={searchQuery}
+                    onKeyDown={e=>{
+                      const n=searchResults.length;if(!n)return;
+                      if(e.key==='Enter')handleSearchSelect(searchResults[selected]);
+                      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+                        e.preventDefault();
+                        const next=(selected+(e.key==='ArrowDown'?1:-1)+n)%n;
+                        setSelected(next);document.getElementById('result-'+next)?.scrollIntoView({block:'nearest'});
+                      }
+                    }}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     autoFocus
                   />
@@ -194,13 +218,13 @@ export default function TopNavbar() {
                 </div>
                 <div className="max-h-80 overflow-y-auto p-2">
                   {searchResults.length === 0 && searchQuery.length > 0 ? (
-                    <p className="px-3 py-4 text-center text-sm text-text-muted">No results found</p>
+                    <p className="px-3 py-4 text-center text-sm text-text-muted">{searching?'Searching…':'No results found'}</p>
                   ) : searchResults.length === 0 ? (
                     <p className="px-3 py-4 text-center text-sm text-text-muted">Start typing to search...</p>
                   ) : (
-                    searchResults.map((result) => (
+                    searchResults.map((result,index) => (
                       <button
-                        key={`${result.type}-${result.id}`}
+                        key={`${result.type}-${result.id}`} id={'result-'+index} style={{background:index===selected?'#818cf820':undefined}}
                         onClick={() => handleSearchSelect(result)}
                         className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
                       >
@@ -231,14 +255,14 @@ export default function TopNavbar() {
 
         {/* Right Section */}
         <div className="flex items-center gap-1">
-          <button onClick={toggleTheme} className="rounded-lg p-2.5 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary">
+          <button aria-label="Toggle theme" onClick={toggleTheme} className="rounded-lg p-2.5 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
           {/* Notifications */}
           <div className="relative" ref={notifRef}>
             <button
-              onClick={() => setShowNotifications(!showNotifications)}
+              aria-label="Notifications" onClick={() => setShowNotifications(!showNotifications)}
               className="relative rounded-lg p-2.5 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
             >
               <Bell size={18} />
@@ -253,7 +277,7 @@ export default function TopNavbar() {
                   initial={{ opacity: 0, y: -8, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.95 }}
-                  className="absolute right-0 top-full mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-bg-card shadow-2xl backdrop-blur-xl"
+                  className="absolute -right-10 sm:right-0 top-full mt-2 w-80 max-w-[92vw] overflow-hidden rounded-2xl border border-border bg-bg-card shadow-2xl backdrop-blur-xl"
                 >
                   <div className="flex items-center justify-between border-b border-border px-4 py-3">
                     <h3 className="text-sm font-semibold text-text-primary">
@@ -302,7 +326,7 @@ export default function TopNavbar() {
           {/* Profile */}
           <div className="relative" ref={profileRef}>
             <button
-              onClick={() => setShowProfile(!showProfile)}
+              aria-label="Account menu" onClick={() => setShowProfile(!showProfile)}
               className="ml-1 flex items-center gap-2 rounded-xl border border-border bg-bg-card px-2 py-1.5 transition-all hover:border-accent/30 hover:bg-bg-card-hover"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600">
@@ -320,14 +344,15 @@ export default function TopNavbar() {
                   className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-2xl border border-border bg-bg-card shadow-2xl backdrop-blur-xl"
                 >
                   <div className="border-b border-border px-4 py-3">
-                    <p className="text-sm font-semibold text-text-primary">Guest User</p>
-                    <p className="text-xs text-text-muted">guest@stockai.com</p>
+                    <p className="text-sm font-semibold text-text-primary">{profile?.name}</p>
+                    <p className="text-xs text-text-muted">{profile?.email}</p>
                   </div>
                   <div className="p-1.5">
-                    <Link href="/settings" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-secondary hover:bg-white/5 hover:text-text-primary">
+                    {[['My portfolio','/portfolio'],['Watchlists','/watchlist'],['Bookmarks','/bookmarks'],['Price alerts','/alerts']].map(([label,url])=><Link className="block rounded-lg p-2 text-sm hover:bg-white/5" key={url} href={url} onClick={()=>setShowProfile(false)}>{label}</Link>)}
+                    <Link onClick={()=>setShowProfile(false)} href="/settings"  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-secondary hover:bg-white/5 hover:text-text-primary">
                       <Settings size={14} /> Settings
                     </Link>
-                    <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/5">
+                    <button onClick={async()=>{await account({action:'logout'});location.replace('/login')}} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/5">
                       <LogOut size={14} /> Sign Out
                     </button>
                   </div>

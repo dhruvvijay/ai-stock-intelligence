@@ -1,4 +1,5 @@
 'use client';
+import SavedItems from '@/components/SavedItems';
 
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
@@ -9,23 +10,15 @@ import { staggerContainer, fadeUpItem } from '@/lib/animations';
 const container = staggerContainer(0.05);
 const item = fadeUpItem;
 
-function calculateSIP(monthly: number, years: number, rate: number) {
-  const n = years * 12;
-  const r = rate / 100 / 12;
-  if (r === 0) return { corpus: monthly * n, invested: monthly * n, gains: 0 };
-  const corpus = monthly * ((Math.pow(1 + r, n) - 1) / r) * (1 + r);
-  const invested = monthly * n;
-  return { corpus: Math.round(corpus), invested, gains: Math.round(corpus - invested) };
-}
-
-function calculateLumpsum(amount: number, years: number, rate: number) {
-  const corpus = amount * Math.pow(1 + rate / 100, years);
-  return { corpus: Math.round(corpus), invested: amount, gains: Math.round(corpus - amount) };
-}
+import {calculateSIP,calculateLumpsum} from '@/lib/projections';
 
 export default function SIPPlannerPage() {
   const [mode, setMode] = useState<'sip' | 'lumpsum'>('sip');
   const [monthly, setMonthly] = useState(10000);
+  React.useEffect(() => {
+    const amount = Number(new URLSearchParams(window.location.search).get("monthly"));
+    if (Number.isInteger(amount) && amount > 0 && amount <= 200000) setMonthly(amount);
+  }, []);
   const [years, setYears] = useState(15);
   const [rate, setRate] = useState(12);
   const [stepUp, setStepUp] = useState(10);
@@ -69,6 +62,7 @@ export default function SIPPlannerPage() {
         <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
           <Calculator size={24} className="text-accent" /> SIP & Investment Planner
         </h1>
+        <div className="my-4"><SavedItems kind="sip" value={{mode,monthly,lumpsum,years,rate,stepUp}} restore={v=>{setMode(v.mode);setMonthly(v.monthly);setLumpsum(v.lumpsum);setYears(v.years);setRate(v.rate);setStepUp(v.stepUp)}} describe={v=>(v.mode==='sip'?'₹'+v.monthly+'/month':'₹'+v.lumpsum+' lump sum')+' · '+v.years+' years · '+v.rate+'%'}/></div>
         <p className="text-sm text-text-secondary mt-1">Plan your wealth creation journey</p>
       </motion.div>
 
@@ -114,9 +108,9 @@ export default function SIPPlannerPage() {
             <label className="text-xs font-bold text-text-secondary flex items-center justify-between mb-2">
               Expected Return <span className="text-accent">{rate}% p.a.</span>
             </label>
-            <input type="range" min="1" max="30" step="0.5" value={rate} onChange={e => setRate(parseFloat(e.target.value))}
+            <input type="range" min="0" max="30" step="0.5" value={rate} onChange={e => setRate(parseFloat(e.target.value))}
               className="w-full accent-accent" />
-            <div className="flex justify-between text-[10px] text-text-muted mt-1"><span>1%</span><span>30%</span></div>
+            <div className="flex justify-between text-[10px] text-text-muted mt-1"><span>0%</span><span>30%</span></div>
           </div>
 
           {mode === 'sip' && (
