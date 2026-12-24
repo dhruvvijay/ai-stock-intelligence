@@ -53,3 +53,5 @@ From a second terminal run `TEST_DISPOSABLE_DB=yes node --test tests/*.test.mjs`
 ## Credits
 
 Original project by Dhruv Vijay. See IMPLEMENTATION_PLAN.md and IMPLEMENTATION_PROGRESS.md for status and limitations.
+
+For browser regression checks, install Python Playwright and Chromium. With the disposable service still running, execute `TEST_DISPOSABLE_DB=yes python3 tests/browser.py`. Set CHROMIUM_PATH if using a system Chromium. These tests cover registration, reload, blocked cookies, portfolio persistence, mobile widths and sign-out.

@@ -2,22 +2,22 @@
 
 Feature | Current Status | Missing Functionality | Priority | Implementation Status | Test Result
 ---|---|---|---|---|---
-Database | Shared SQLite with private rows | Production backups and scale-out | P0 | Additive migration and separate runtime file | Migration replay and integrity checks passed
-Login | Email, password, sessions, logout | Verified email and recovery | P0 | Preview accounts implemented | Two-user isolation and revocation passed
-Portfolio | Stock positions, trades, weighted cost, realized and unrealized P&L | Fund transactions, fees, taxes and corporate actions | P1 | Stock ledger implemented | Purchase, sale, correction and isolation passed
+Database | Account-scoped SQLite, daily Compose backups | Off-host backup and scale-out | P0 | Additive migrations and persistent volume | Integrity and restore checks passed
+Login | Password sessions and recovery codes | Credentialed email and Google checks, SMS | P0 | Optional verification and Google sign-in | Isolation, recovery, deletion and cookie fallback passed
+Portfolio | Practice holdings and dated stock and fund book | Taxes, broker reconciliation | P1 | Fees, distributions, splits, CSV and XIRR | Transaction and isolation checks passed
 Bookmarks and watchlists | Per-user saves and multiple stock lists | Wider UI coverage | P1 | Account-scoped endpoints | CRUD and access tests passed
-SIP and funds | Fund detail, planning and saved inputs | Verified NAV feed and investment execution | P1 | Practice mode | Calculation tests passed
-Risk and screener | Save assessments and load screens | Historical risk metrics and broader filter validation | P1 | Practice mode | Save and isolation tested
-Alerts and settings | One-time sample price checks, profile and theme | Background feed and delivery services | P1 | In-app only | Trigger, duplicate suppression and profile tested
-Learning | Lesson progress and quiz scores | Expanded courses and question bank | P2 | Server scoring and scoped progress | Quiz and isolation tested
-Search and charts | Keyboard results, price series and overlays | Full market history, intraday and drawing tools | P2 | Sample mode | Chart switching, RSI and MACD tests passed
+SIP and funds | Fund details, NAV history and saved scenarios | Full coverage and licensing | P1 | Provider comparison and SIP projections | NAV and calculation checks passed
+Risk and screener | Saved assessments, projections, historical risk and filters | Full input coverage | P1 | CSV export and provider metrics | Isolation, drawdown and beta passed
+Alerts and settings | Sample or delayed NSE checks | Delivery verification and browser push | P1 | Worker, in-app and optional email | Worker and duplicate suppression passed
+Learning | Lessons, course progress and quizzes | Further question bank expansion | P2 | Added a performance course | Scoring and isolation passed
+Search and charts | Symbol and scheme search, daily and intraday data | Chart drawing and broader coverage | P2 | Comparisons and technical overlays | Daily, 15-minute and indicator checks passed
 Assistant | Scoped history, portfolio summaries, optional model | Provider verification and streaming | P2 | Local mode tested | Hosted model blocked by external dependency
-News and market data | Seeded practice content | Licensed sources and scheduled sync | P2 | Demo only | Page reads tested
+News and market data | Practice pages plus separate RSS and historical data | Redistribution rights and streaming | P2 | Cached provider responses and scheduled RSS checks | Partial coverage and saves tested
 
 - [x] Audit existing routes, schema and shared account assumptions.
 - [x] Migrate without overwriting sample data or building from a destructive seed.
 - [x] Verify two-account isolation and portfolio accounting on disposable data.
-- [ ] Complete production security review, recovery and deployment hardening.
+- [ ] Complete production security review and deployment hardening.
 - [ ] Connect and validate licensed providers and complete remaining acceptance checks.
 
 ## Completion pass

@@ -45,3 +45,6 @@ Added recovery codes, verified email flows, export, account deletion, optional G
 Production compilation and type checking passed. All 19 automated tests passed with a disposable account database. Chromium verified sign-in with and without cookies, cross-tab logout, persistence, price alerts, mobile widths, daily and intraday comparison, fund valuation and saved headlines. The scheduled worker completed one cycle. Verified a SQLite backup and checked a restored copy. Applied both additive migrations after a private backup and verified existing user and portfolio identifiers were retained. The private preview serves the tested build.
 
 External provider credentials were unavailable for Google, Resend and OpenAI testing. No public hosting or live trading is enabled. See LAUNCH.md for infrastructure and launch prerequisites.
+
+## Browser regression coverage
+The committed Playwright script passed with normal cookies and isolated HTTP responses that discard all session cookies. Both modes covered registration, reload, adding a stock, logout, repeat login, portfolio persistence and mobile views. The cookie-based run also verified cross-tab sign-out.

@@ -38,3 +38,5 @@ For a restore, keep the original volume intact. Create an isolated installation 
 ## Public launch gates
 
 Obtain the domain, hosting, data rights and provider credentials. Review privacy and deletion policies, disclosures for Indian financial education, consent, incident response and support contacts. Arrange security review, load tests and independent monitoring. Review limits on registrations, credential attempts and provider spend. Current application throttles are process-local. SMS, browser push, broker execution, licensed streaming and verified fundamental feeds are outside this release. Keep access private until the gates pass.
+
+If your build network requires an additional trusted CA, supply its certificate file through BuildKit with `docker build --secret id=build_ca,src=/path/to/ca.pem -t stockai:local .` in place of the Compose build step. The mount is temporary. Never put private keys or proxy credentials into the Dockerfile.
