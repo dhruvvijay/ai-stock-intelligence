@@ -48,3 +48,6 @@ External provider credentials were unavailable for Google, Resend and OpenAI tes
 
 ## Browser regression coverage
 The committed Playwright script passed with normal cookies and isolated HTTP responses that discard all session cookies. Both modes covered registration, reload, adding a stock, logout, repeat login, portfolio persistence and mobile views. The cookie-based run also verified cross-tab sign-out.
+
+## Deployment validation
+Docker Compose configuration validation passed. Built the Node 24 slim image using a temporary CA mount. An isolated run inside the image applied migrations to the practice fixture, created a verified backup, started Next.js, registered a disposable account and checked its authenticated empty ledger. This check exercised the image without external networking. A full multi-service deployment on a permanent host remains pending.
