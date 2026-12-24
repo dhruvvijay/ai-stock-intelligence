@@ -1,0 +1,10 @@
+INSERT INTO LearningModule (id,title,description,difficulty,category,estimatedTime,sortOrder) VALUES
+('returns-lab','Measuring investment performance','Work through fees, dated cash flows and drawdowns.','intermediate','fundamental','8 min',900);
+INSERT INTO Lesson (id,moduleId,title,content,type,sortOrder,estimatedTime) VALUES
+('returns-book','returns-lab','From trades to returns','Buy ten shares at ₹100 and pay ₹20 in fees. The book cost is ₹1,020, or ₹102 per share. Sell four at ₹120 with ₹5 in fees. Net proceeds are ₹475. Remove ₹408 of cost and record ₹67 realized gain. The remaining six shares carry ₹612 of cost. A two-for-one split doubles their number while keeping total book cost unchanged. A dividend is separate cash income. Tax rules may require a different cost method.','article',1,'3 min'),
+('returns-risk','returns-lab','Timing and downside','A single ₹1,000 deposit growing to ₹1,210 in two years earns 10% compounded annually. With later deposits, compare dated outflows to proceeds and the ending value using XIRR. Several changes of cash-flow sign can make a rate ambiguous. Price risk is a different question. A move from 100 to 80 is a 20% drawdown. Recovering requires a 25% rise from 80. A positive full-period return can conceal a deep loss along the way.','article',2,'3 min'),
+('returns-test','returns-lab','Check your calculations','Choose one answer per question.','quiz',3,'2 min');
+INSERT INTO QuizQuestion (id,lessonId,question,options,correctIndex,explanation,sortOrder) VALUES
+('returns-q1','returns-test','What remains of ₹612 book cost after a two-for-one split?','["₹306","₹612","₹1,224"]',1,'The number of units changes while total book cost remains constant.',1),
+('returns-q2','returns-test','Which measure includes the dates of irregular contributions?','["XIRR","Drawdown","Volatility"]',0,'XIRR discounts cash flows using their individual dates.',2),
+('returns-q3','returns-test','What gain takes a price from 80 back to 100?','["15%","20%","25%"]',2,'The increase of 20 divided by 80 is 25%.',3);

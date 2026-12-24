@@ -3,9 +3,25 @@
 
 const API_BASE = '/api';
 
-async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...options?.headers } });
+const tabKey='stockai.tab.v1';
+function tabSession(){
+  try{return sessionStorage.getItem(tabKey)}catch{return null}
+}
+function clearTab(){
+  try{sessionStorage.removeItem(tabKey)}catch{/* Cookie-only browser */}
+}
+
+export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
+  const headers=new Headers(options?.headers);
+  headers.set('Content-Type','application/json');
+  const tab=tabSession();
+  if(tab && url.startsWith('/api/'))headers.set('X-StockAI-Session',tab);
+  const res=await fetch(url,{...options,headers,cache:'no-store',redirect:'error'});
   if (!res.ok) {
+    if(res.status===401 && location.pathname!=="/login"){
+      clearTab();
+      location.replace("/login");
+    }
     const error = await res.json().catch(() => ({ error: 'Request failed' }));
     throw new Error(error.error || `HTTP ${res.status}`);
   }
@@ -32,7 +48,7 @@ export const stocksAPI = {
 // ── Portfolio ──
 export const portfolioAPI = {
   get: () => fetchJSON<PortfolioResponse>(`${API_BASE}/portfolio`),
-  add: (data: { symbol: string; quantity: number; avgPrice: number; notes?: string }) =>
+  add: (data: { symbol: string; quantity: number; avgPrice: number; notes?: string; action?:"buy"|"sell" }) =>
     fetchJSON(`${API_BASE}/portfolio`, { method: 'POST', body: JSON.stringify(data) }),
   update: (data: { id: string; quantity?: number; avgPrice?: number; notes?: string }) =>
     fetchJSON(`${API_BASE}/portfolio`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -58,7 +74,7 @@ export const watchlistAPI = {
 export const bookmarksAPI = {
   get: (type?: string) => fetchJSON<BookmarksResponse>(`${API_BASE}/bookmarks${type ? `?type=${type}` : ''}`),
   add: (type: string, data: { stockSymbol?: string; fundId?: string; newsId?: string; moduleId?: string }) =>
-    fetchJSON(`${API_BASE}/bookmarks`, { method: 'POST', body: JSON.stringify({ action: 'add', type, ...data }) }),
+    fetchJSON<{bookmark:{id:string}}>(`${API_BASE}/bookmarks`, { method: 'POST', body: JSON.stringify({ action: 'add', type, ...data }) }),
   remove: (bookmarkId?: string, type?: string, stockSymbol?: string) =>
     fetchJSON(`${API_BASE}/bookmarks`, { method: 'POST', body: JSON.stringify({ action: 'remove', bookmarkId, type, stockSymbol }) }),
 };
@@ -86,15 +102,15 @@ export const learnAPI = {
   getModules: () => fetchJSON<LearnModulesResponse>(`${API_BASE}/learn`),
   getModule: (moduleId: string) => fetchJSON<LearnModuleResponse>(`${API_BASE}/learn?moduleId=${moduleId}`),
   getLesson: (lessonId: string) => fetchJSON<LearnLessonResponse>(`${API_BASE}/learn?lessonId=${lessonId}`),
-  completeLesson: (lessonId: string, score?: number) =>
-    fetchJSON(`${API_BASE}/learn`, { method: 'POST', body: JSON.stringify({ action: 'complete', lessonId, score }) }),
+  completeLesson: (lessonId: string, answers?: Record<string,number>) =>
+    fetchJSON(`${API_BASE}/learn`, { method: 'POST', body: JSON.stringify({ action: 'complete', lessonId, answers }) }),
 };
 
 // ── Chat ──
 export const chatAPI = {
   getHistory: () => fetchJSON<ChatHistoryResponse>(`${API_BASE}/chat`),
-  sendMessage: (message: string) =>
-    fetchJSON<ChatResponse>(`${API_BASE}/chat`, { method: 'POST', body: JSON.stringify({ message }) }),
+  sendMessage: (message: string,useModel=false) =>
+    fetchJSON<ChatResponse>(`${API_BASE}/chat`, { method: 'POST', body: JSON.stringify({ message,useModel }) }),
   clearHistory: () => fetchJSON(`${API_BASE}/chat`, { method: 'DELETE' }),
 };
 
@@ -159,7 +175,7 @@ export interface StockDetailResponse {
   technicals: {
     rsi: number;
     macd: { macdLine: number; signal: number; histogram: number };
-    sma: { sma20: number; sma50: number; sma200: number };
+    sma: { sma20: number; sma50: number; sma200: number|null };
     ema: { ema12: number; ema26: number };
     bollingerBands: { upper: number; middle: number; lower: number };
     patterns: Array<{ name: string; type: string; description: string; reliability: string; tradeSetup: string }>;
@@ -167,8 +183,8 @@ export interface StockDetailResponse {
   recommendation: {
     recommendation: string; confidence: number; riskLevel: string; entryPrice: number;
     targetPrice: number; stopLoss: number; riskRewardRatio: number; reasons: string[];
-    bullScenario: { probability: number; target: number; reason: string };
-    bearScenario: { probability: number; target: number; reason: string };
+    bullScenario: { target: number; reason: string };
+    bearScenario: { target: number; reason: string };
   };
   peers: StockSummary[];
   relatedNews: NewsArticle[];
@@ -181,6 +197,7 @@ export interface PriceHistoryResponse {
 }
 
 export interface PortfolioResponse {
+  trades: Array<{id:string;symbol:string;quantity:number;price:number;realized:number|null;action:string;createdAt:string}>;
   holdings: PortfolioHolding[];
   summary: PortfolioSummary;
   sectorDistribution: Array<{ sector: string; value: number; percentage: number }>;
@@ -273,6 +290,7 @@ export interface LearnLessonResponse {
 }
 
 export interface ChatHistoryResponse {
+  modelAvailable:boolean;
   messages: ChatMessage[];
 }
 
@@ -322,4 +340,54 @@ export interface NotificationsResponse {
 
 export interface Pagination {
   page: number; limit: number; total: number; totalPages: number;
+}
+
+export type Profile={experience:string,emailVerified:boolean,emailAlerts:boolean,name:string,email:string,theme:'light'|'dark',riskPreference:string,priceAlerts:boolean};
+let changes:BroadcastChannel|undefined;
+export function accountChannel(){
+  if(typeof BroadcastChannel==='undefined')return;
+  return changes??=new BroadcastChannel('stockai-account');
+}
+function notifyTabs(){
+  try{accountChannel()?.postMessage('changed')}catch{/* No cross-tab messaging */}
+}
+
+export async function signIn(data:{action:'login'|'register';email:string;password:string;name?:string}){
+  const send=(body:object)=>fetchJSON<{id:string;tabToken?:string}>('/api/account',{
+    method:'POST',body:JSON.stringify(body)
+  });
+  const result=await send(data);
+  clearTab();
+  const check=async()=>{
+    const response=await fetch('/api/account',{
+      cache:'no-store',redirect:'error',
+      headers:tabSession()?{'X-StockAI-Session':tabSession()!}:{}
+    });
+    if(response.status===401)return false;
+    if(!response.ok)throw new Error('Could not verify your session. Please try again.');
+    return (await response.json()).id===result.id;
+  };
+  if(await check()){
+    notifyTabs();
+    return;
+  }
+  // Some preview proxies or embedded browsers suppress Set-Cookie.
+  const fallback=await send({action:'login',email:data.email,password:data.password,tabOnly:true});
+  if(!fallback.tabToken||fallback.id!==result.id)throw new Error('Sign-in could not be verified.');
+  try{sessionStorage.setItem(tabKey,fallback.tabToken)}catch{
+    throw new Error('Browser storage is blocked. Open StockAI in a new browser tab and allow site data.');
+  }
+  if(!await check()){
+    clearTab();
+    throw new Error('This browser blocked your session. Open StockAI in a new tab and allow site data.');
+  }
+}
+
+export async function account(body?:{action:string;[key:string]:unknown}){
+  const result=await fetchJSON<Profile>('/api/account',body?{method:'POST',body:JSON.stringify(body)}:{});
+  if(body&&['logout','password'].includes(body.action)){
+    clearTab();
+    notifyTabs();
+  }
+  return result;
 }

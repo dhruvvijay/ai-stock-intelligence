@@ -111,16 +111,16 @@ export default function DashboardPage() {
             {getGreeting()}! 👋
           </h1>
           <p className="text-sm text-text-secondary">
-            Here&apos;s your market overview for today &mdash; {data.counts.stocks} stocks &bull; {data.counts.mutualFunds} mutual funds tracked
+            Here&apos;s your market overview &mdash; {data.counts.stocks} stocks &bull; {data.counts.mutualFunds} mutual funds tracked
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400 border border-emerald-500/20">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Market Open
+            Sample data
           </span>
           <span className="text-xs text-text-muted flex items-center gap-1">
-            <Clock size={12} />Last updated: {timeSinceUpdate}s ago
+            <Clock size={12} />Practice mode
           </span>
         </div>
       </motion.div>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  LayoutDashboard, BarChart3, Briefcase, Wallet, Eye, Bookmark,
+  Bell, Settings, LayoutDashboard, BarChart3, Briefcase, Wallet, Eye, Bookmark,
   Sparkles, SlidersHorizontal, PiggyBank, Calculator, GraduationCap,
   Newspaper, LineChart, Shield, ChevronLeft, ChevronRight, X, TrendingUp
 } from 'lucide-react';
@@ -16,10 +16,13 @@ const sidebarItems = [
   { type: 'section' as const, label: 'Overview' },
   { type: 'link' as const, href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { type: 'link' as const, href: '/markets', label: 'Market Overview', icon: BarChart3 },
+  { type:'link' as const,href:'/compare',label:'Research & Compare',icon:LineChart },
   { type: 'section' as const, label: 'Portfolio' },
   { type: 'link' as const, href: '/portfolio', label: 'My Portfolio', icon: Briefcase },
+  { type:'link' as const,href:'/ledger',label:'Transaction Book',icon:Wallet },
   { type: 'link' as const, href: '/watchlist', label: 'Watchlist', icon: Eye },
   { type: 'link' as const, href: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
+  { type:'link' as const, href:'/alerts', label:'Price Alerts',icon:Bell },
   { type: 'section' as const, label: 'Intelligence' },
   { type: 'link' as const, href: '/ai-recommendations', label: 'AI Recommendations', icon: Sparkles },
   { type: 'link' as const, href: '/screener', label: 'Stock Screener', icon: SlidersHorizontal },
@@ -30,6 +33,7 @@ const sidebarItems = [
   { type: 'link' as const, href: '/sip-planner', label: 'SIP Planner', icon: Calculator },
   { type: 'section' as const, label: 'Insights' },
   { type: 'link' as const, href: '/news', label: 'News Analysis', icon: Newspaper },
+  { type:'link' as const,href:'/settings',label:'Settings',icon:Settings },
   { type: 'link' as const, href: '/learn', label: 'Learning Center', icon: GraduationCap },
 ];
 

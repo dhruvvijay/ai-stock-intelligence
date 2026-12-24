@@ -43,7 +43,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# database (journal files only — dev.db must be tracked for Vercel deployment)
+# Keep dev.db as a read-only sample fixture.
 dev.db-journal
 *.db-journal
 
@@ -52,3 +52,9 @@ src/generated/
 
 .vercel
 .env*
+
+# Never commit private runtime databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*

@@ -1,13 +1,9 @@
 import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  // Include the SQLite database in serverless function bundles
-  outputFileTracingIncludes: {
-    '/api/**': ['./dev.db'],
-    '/stocks/**': ['./dev.db'],
-  },
-  // Ensure better-sqlite3 native module is bundled
-  serverExternalPackages: ['better-sqlite3'],
+const config: NextConfig = {
+  serverExternalPackages: ['better-sqlite3','undici','web-push'],
+  poweredByHeader:false,
+  async headers(){
+    return [{source:'/api/:path*',headers:[{key:'Cache-Control',value:'private, no-store'}]}];
+  }
 };
-
-export default nextConfig;
+export default config;

@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
       limit = 50,
     } = body;
 
+    if(!Number.isInteger(page)||page<1||!Number.isInteger(limit)||limit<1||limit>200||!["marketCap","changePercent","roe","pe","dividendYield","debtToEquity"].includes(sortBy)||!["asc","desc"].includes(sortOrder))return NextResponse.json({error:"Invalid screen"},{status:400});
     const where: Record<string, unknown> = {};
     
     if (sectors.length > 0) where.sector = { in: sectors };

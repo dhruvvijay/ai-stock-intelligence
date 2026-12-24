@@ -69,7 +69,7 @@ export default function AIRecommendationsPage() {
   if (loading) return (
     <div className="flex flex-col items-center justify-center h-[60vh] gap-3">
       <Loader2 className="h-8 w-8 animate-spin text-accent" />
-      <p className="text-sm text-text-muted">Generating AI recommendations...</p>
+      <p className="text-sm text-text-muted">Calculating sample signals...</p>
       <p className="text-xs text-text-muted">Analyzing fundamentals & technicals for top stocks</p>
     </div>
   );
@@ -80,7 +80,7 @@ export default function AIRecommendationsPage() {
         <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
           <Brain size={24} className="text-accent" /> AI Recommendations
         </h1>
-        <p className="text-sm text-text-secondary mt-1">{recs.length} stocks analyzed with AI-powered insights</p>
+        <p className="text-sm text-text-secondary mt-1">{recs.length} sample stocks scored with technical and fundamental rules</p>
       </motion.div>
 
       <motion.div variants={item} className="flex items-center gap-2">
@@ -130,8 +130,8 @@ export default function AIRecommendationsPage() {
                 <p className="text-sm font-bold text-red-400">{formatCurrency(rec.stopLoss)}</p>
               </div>
               <div>
-                <p className="text-[10px] text-text-muted">Confidence</p>
-                <p className="text-sm font-bold text-accent">{rec.confidence}%</p>
+                <p className="text-[10px] text-text-muted">Rule score</p>
+                <p className="text-sm font-bold text-accent">{rec.confidence}/100</p>
               </div>
             </div>
 

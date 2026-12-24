@@ -1,10 +1,13 @@
+import {currentUser,denied} from '@/lib/session';
 // ═══ BOOKMARKS CRUD API ═══
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-const USER_ID = 'default-user';
+
 
 export async function GET(request: NextRequest) {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type') || '';
@@ -31,52 +34,35 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const USER_ID=(await currentUser(true))?.id;
+  if(!USER_ID)return denied();
   try {
     const body = await request.json();
     const { action, type, stockSymbol, fundId, newsId, moduleId } = body;
 
-    if (action === 'add') {
-      let stockId: string | undefined;
-      if (type === 'stock' && stockSymbol) {
-        const stock = await prisma.stock.findUnique({ where: { symbol: stockSymbol.toUpperCase() } });
-        if (!stock) return NextResponse.json({ error: 'Stock not found' }, { status: 404 });
-        stockId = stock.id;
-      }
-
-      // Check for existing bookmark
-      const existingWhere: Record<string, unknown> = { userId: USER_ID, type };
-      if (stockId) existingWhere.stockId = stockId;
-      const existing = await prisma.bookmark.findFirst({ where: existingWhere });
-      if (existing) return NextResponse.json({ error: 'Already bookmarked' }, { status: 409 });
-
-      const bookmark = await prisma.bookmark.create({
-        data: {
-          userId: USER_ID, type,
-          ...(stockId && { stockId }),
-          ...(fundId && { fundId }),
-          ...(newsId && { newsId }),
-          ...(moduleId && { moduleId }),
-        },
-      });
-      return NextResponse.json({ bookmark }, { status: 201 });
+    if (action === 'remove' && typeof body.bookmarkId === 'string' && body.bookmarkId) {
+      await prisma.bookmark.deleteMany({where:{userId:USER_ID,id:body.bookmarkId}});
+      return NextResponse.json({success:true});
     }
-
+    const target = type === 'stock' ? stockSymbol : type === 'fund' ? fundId : type === 'news' ? newsId : type === 'module' ? moduleId : null;
+    if (typeof target !== 'string' || !target.trim() || !['add','remove'].includes(action))
+      return NextResponse.json({error:'Invalid bookmark'}, {status:400});
+    const record = type === 'stock' ? await prisma.stock.findUnique({where:{symbol:target.toUpperCase()}})
+      : type === 'fund' ? await prisma.mutualFund.findUnique({where:{id:target}})
+      : type === 'news' ? await prisma.newsArticle.findUnique({where:{id:target}})
+      : await prisma.learningModule.findUnique({where:{id:target}});
+    if (!record) return NextResponse.json({error:'Item unavailable'}, {status:404});
+    const key = {userId: USER_ID, type, ...(type === 'stock' ? {stockId:record.id} :
+      type === 'fund' ? {fundId:record.id} : type === 'news' ? {newsId:record.id} : {moduleId:record.id})};
     if (action === 'remove') {
-      const { bookmarkId } = body;
-      if (bookmarkId) {
-        await prisma.bookmark.delete({ where: { id: bookmarkId } });
-      } else if (type === 'stock' && stockSymbol) {
-        const stock = await prisma.stock.findUnique({ where: { symbol: stockSymbol.toUpperCase() } });
-        if (stock) {
-          await prisma.bookmark.deleteMany({ where: { userId: USER_ID, type: 'stock', stockId: stock.id } });
-        }
-      }
-      return NextResponse.json({ success: true });
+      await prisma.bookmark.deleteMany({where:key});
+      return NextResponse.json({success:true});
     }
-
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    const bookmark = await prisma.$transaction(async tx =>
+      (await tx.bookmark.findFirst({where:key})) ?? tx.bookmark.create({data:key}));
+    return NextResponse.json({bookmark}, {status:201});
   } catch (error) {
-    console.error('Bookmarks POST error:', error);
-    return NextResponse.json({ error: 'Failed to update bookmark' }, { status: 500 });
+    console.error('Bookmark update failed', error);
+    return NextResponse.json({error:'Could not save bookmark'}, {status:500});
   }
 }

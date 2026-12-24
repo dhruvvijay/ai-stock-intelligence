@@ -74,9 +74,10 @@ export default function TechnicalAnalysisPage() {
     // EMA crossover
     total++;
     if (technicals.ema.ema12 > technicals.ema.ema26) bullish++;
-    // Price vs SMA200
-    total++;
-    if (stock && (stock.currentPrice as number) > technicals.sma.sma200) bullish++;
+    if(technicals.sma.sma200!==null){
+      total++;
+      if(stock&&(stock.currentPrice as number)>technicals.sma.sma200) bullish++;
+    }
     // Bollinger position
     total++;
     if (stock && (stock.currentPrice as number) < technicals.bollingerBands.middle) bullish += 0.5;
@@ -93,7 +94,7 @@ export default function TechnicalAnalysisPage() {
           <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
             <Activity size={24} className="text-accent" /> Technical Analysis
           </h1>
-          <p className="text-sm text-text-secondary mt-1">Real-time indicators, patterns, and signals</p>
+          <p className="text-sm text-text-secondary mt-1">Sample indicators, patterns, and signals</p>
         </div>
         <div className="relative w-64">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
@@ -180,9 +181,9 @@ export default function TechnicalAnalysisPage() {
             </div>
             <div className="card p-4">
               <p className="text-[10px] text-text-muted uppercase">SMA 200</p>
-              <p className="text-2xl font-bold text-text-primary mt-1">{formatCurrency(technicals.sma.sma200)}</p>
-              <p className={cn('text-[10px]', (stock.currentPrice as number) > technicals.sma.sma200 ? 'text-emerald-400' : 'text-red-400')}>
-                {(stock.currentPrice as number) > technicals.sma.sma200 ? 'Bullish Trend' : 'Bearish Trend'}
+              <p className="text-2xl font-bold text-text-primary mt-1">{technicals.sma.sma200===null?'Unavailable':formatCurrency(technicals.sma.sma200)}</p>
+              <p className={cn('text-[10px]', technicals.sma.sma200===null?'':(stock.currentPrice as number) > technicals.sma.sma200 ? 'text-emerald-400' : 'text-red-400')}>
+                {technicals.sma.sma200===null?'':(stock.currentPrice as number) > technicals.sma.sma200 ? 'Bullish Trend' : 'Bearish Trend'}
               </p>
             </div>
             <div className="card p-4">
@@ -219,27 +220,27 @@ export default function TechnicalAnalysisPage() {
             </motion.div>
           )}
 
-          {/* Support & Resistance */}
+          {/* Reference levels */}
           <motion.div variants={item} className="card-static p-5">
             <h2 className="text-sm font-bold text-text-primary flex items-center gap-2 mb-3">
               <BarChart3 size={16} className="text-accent" /> Key Levels
             </h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-lg bg-red-500/5 border border-red-500/10 p-3 text-center">
-                <p className="text-[10px] text-red-400 uppercase font-bold">Resistance 2</p>
+                <p className="text-[10px] text-red-400 uppercase font-bold">Upper band</p>
                 <p className="text-base font-bold text-text-primary">{formatCurrency(technicals.bollingerBands.upper)}</p>
               </div>
               <div className="rounded-lg bg-red-500/5 border border-red-500/10 p-3 text-center">
-                <p className="text-[10px] text-red-400 uppercase font-bold">Resistance 1</p>
+                <p className="text-[10px] text-red-400 uppercase font-bold">SMA 20</p>
                 <p className="text-base font-bold text-text-primary">{formatCurrency(technicals.sma.sma20)}</p>
               </div>
               <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/10 p-3 text-center">
-                <p className="text-[10px] text-emerald-400 uppercase font-bold">Support 1</p>
+                <p className="text-[10px] text-emerald-400 uppercase font-bold">Lower band</p>
                 <p className="text-base font-bold text-text-primary">{formatCurrency(technicals.bollingerBands.lower)}</p>
               </div>
               <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/10 p-3 text-center">
-                <p className="text-[10px] text-emerald-400 uppercase font-bold">Support 2</p>
-                <p className="text-base font-bold text-text-primary">{formatCurrency(technicals.sma.sma200)}</p>
+                <p className="text-[10px] text-emerald-400 uppercase font-bold">SMA 200</p>
+                <p className="text-base font-bold text-text-primary">{technicals.sma.sma200===null?'Unavailable':formatCurrency(technicals.sma.sma200)}</p>
               </div>
             </div>
           </motion.div>

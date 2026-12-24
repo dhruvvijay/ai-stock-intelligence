@@ -14,7 +14,8 @@ const item = fadeUpItem;
 export default function WatchlistPage() {
   const [data, setData] = useState<WatchlistResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [addSymbol, setAddSymbol] = useState('');
+  const [symbols,setSymbols]=useState<Record<string,string>>({});
+  const [listName,setListName]=useState('');
   const [adding, setAdding] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
@@ -30,11 +31,12 @@ export default function WatchlistPage() {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleAddStock = async (watchlistId: string) => {
+    const addSymbol=symbols[watchlistId]||'';
     if (!addSymbol.trim()) return;
     setAdding(true);
     try {
       await watchlistAPI.addStock(watchlistId, addSymbol.trim().toUpperCase());
-      setAddSymbol('');
+      setSymbols(prev=>({...prev,[watchlistId]:''}));
       fetchData();
     } catch (e: unknown) {
       alert((e as Error).message || 'Failed to add stock');
@@ -69,9 +71,13 @@ export default function WatchlistPage() {
         </div>
       </motion.div>
 
+      <form className="flex gap-2 max-w-sm items-end" onSubmit={async e=>{e.preventDefault();if(listName.trim()){await watchlistAPI.createList(listName.trim());setListName('');await fetchData()}}}>
+        <input className="account-field" placeholder="New watchlist name" value={listName} required maxLength={80} onChange={e=>setListName(e.target.value)}/>
+        <button className="account-primary">Create</button>
+      </form>
       {watchlists.map(wl => (
         <motion.div key={wl.id} variants={item} className="card-static overflow-hidden">
-          <div className="flex items-center justify-between p-4 border-b border-border">
+          <div className="flex items-center justify-between flex-wrap gap-3 p-4 border-b border-border">
             {editingName === wl.id ? (
               <div className="flex items-center gap-2">
                 <input value={newName} onChange={e => setNewName(e.target.value)} className="rounded-lg border border-border bg-white/[0.03] px-3 py-1.5 text-sm text-text-primary outline-none" autoFocus />
@@ -86,13 +92,14 @@ export default function WatchlistPage() {
               </h2>
             )}
             <div className="flex items-center gap-2">
-              <input value={addSymbol} onChange={e => setAddSymbol(e.target.value)} placeholder="Add symbol..."
+              <input value={symbols[wl.id]||""} onChange={e=>setSymbols({...symbols,[wl.id]:e.target.value})} placeholder="Add symbol..."
                 onKeyDown={e => e.key === 'Enter' && handleAddStock(wl.id)}
                 className="w-32 rounded-lg border border-border bg-white/[0.03] px-3 py-1.5 text-xs text-text-primary placeholder-text-muted outline-none focus:border-accent/30" />
               <button onClick={() => handleAddStock(wl.id)} disabled={adding}
                 className="rounded-lg bg-accent/10 border border-accent/20 px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/20 disabled:opacity-50">
                 <Plus size={14} />
               </button>
+              <button className="text-xs text-red-400" onClick={async()=>{if(confirm('Delete '+wl.name+' and all its entries?')){await watchlistAPI.deleteList(wl.id);await fetchData()}}}>Delete</button>
             </div>
           </div>
 
@@ -136,7 +143,7 @@ export default function WatchlistPage() {
                         <td className="px-4 py-3 text-xs text-text-secondary">{formatLargeNumber(stock.marketCap || 0)}</td>
                         <td className="px-4 py-3">
                           <button onClick={() => handleRemoveStock(wl.id, stock.symbol)}
-                            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100">
+                            className="text-text-muted hover:text-red-400 transition-colors ">
                             <Trash2 size={14} />
                           </button>
                         </td>

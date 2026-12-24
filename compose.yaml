@@ -1,0 +1,54 @@
+x-common: &common
+  build: .
+  image: stockai:local
+  init: true
+  restart: unless-stopped
+  volumes:
+    - accounts:/data
+  environment:
+    DATABASE_URL: file:/data/accounts.db
+    MAIL_FROM: ${MAIL_FROM:-}
+    RESEND_API_KEY: ${RESEND_API_KEY:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-}
+    APP_URL: ${APP_URL:-}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+services:
+  migrate:
+    <<: *common
+    restart: "no"
+    command: ["sh","-ec","umask 077; if [ ! -e /data/accounts.db ]; then cp dev.db /data/initial.tmp && mv /data/initial.tmp /data/accounts.db; fi; node_modules/.bin/prisma migrate deploy"]
+  web:
+    <<: *common
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+  worker:
+    <<: *common
+    depends_on:
+      web:
+        condition: service_healthy
+    command: ["node_modules/.bin/tsx","scripts/worker.ts"]
+  backup:
+    <<: *common
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - accounts:/data
+      - snapshots:/backups
+    environment:
+      DATABASE_URL: file:/data/accounts.db
+      BACKUP_DIR: /backups
+    command: ["sh","-ec","while true; do node scripts/backup.mjs; sleep 86400; done"]
+volumes:
+  accounts:
+  snapshots:

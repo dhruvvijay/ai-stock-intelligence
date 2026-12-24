@@ -1,4 +1,5 @@
 'use client';
+import SaveButton from '@/components/SaveButton';
 
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
@@ -16,28 +17,28 @@ import { stocksAPI, type StockDetailResponse } from '@/lib/api';
 const container = staggerContainer(0.05);
 const item = fadeUpItemMedium;
 
-/* ── Mini Sparkline SVG ── */
-function MiniChart({ data, positive }: { data: Array<{ close: number }>; positive: boolean }) {
-  if (data.length < 2) return null;
-  const closes = data.map(d => d.close);
-  const min = Math.min(...closes);
-  const max = Math.max(...closes);
-  const range = max - min || 1;
-  const w = 200;
-  const h = 60;
-  const points = closes.map((v, i) => `${(i / (closes.length - 1)) * w},${h - ((v - min) / range) * h}`).join(' ');
-  return (
-    <svg width={w} height={h} className="mt-2">
-      <defs>
-        <linearGradient id="chart-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={positive ? '#34d399' : '#f87171'} stopOpacity="0.2" />
-          <stop offset="100%" stopColor={positive ? '#34d399' : '#f87171'} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={`0,${h} ${points} ${w},${h}`} fill="url(#chart-grad)" />
-      <polyline points={points} fill="none" stroke={positive ? '#34d399' : '#f87171'} strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+import StockChart from '@/components/stocks/StockChart';
+import type {ChartType,IndicatorType} from '@/types/stock';
+
+function HistoryChart({data}:{data:StockDetailResponse['priceHistory']}) {
+  const [period,setPeriod]=useState(90);
+  const [type,setType]=useState<ChartType>('candlestick');
+  const [layers,setLayers]=useState<IndicatorType[]>(['Volume']);
+  const rows=React.useMemo(()=>data.slice(-period).map(p=>({...p,time:p.date.slice(0,10)})),[data,period]);
+  if(!rows.length)return <p className="text-sm text-text-muted">No history available for this symbol.</p>;
+  return <>
+    <div className="flex flex-wrap gap-3 text-xs items-center mb-3">
+      <select aria-label="Chart type" className="rounded-lg p-2 bg-bg-secondary" value={type} onChange={e=>setType(e.target.value as ChartType)}>
+        <option value="candlestick">Candlesticks</option><option value="line">Line</option><option value="area">Area</option>
+      </select>
+      <select aria-label="Trading sessions" className="rounded-lg p-2 bg-bg-secondary" value={period} onChange={e=>setPeriod(Number(e.target.value))}>
+        {[30,90,180,365].map(n=><option key={n} value={n}>{n} sessions</option>)}
+      </select>
+      {(['SMA','EMA','BB','Volume'] as IndicatorType[]).map(k=><button className={layers.includes(k)?'text-accent font-bold':'text-text-secondary'} key={k} aria-pressed={layers.includes(k)} onClick={()=>setLayers(prev=>prev.includes(k)?prev.filter(x=>x!==k):[...prev,k])}>{k}</button>)}
+    </div>
+    <StockChart data={rows} chartType={type} indicators={layers} height={285}/>
+    <p className="text-xs text-text-muted my-2">{rows.length} available sample sessions · {rows[0].time} – {rows[rows.length-1].time}</p>
+  </>;
 }
 
 function GaugeBar({ value, max, label, color }: { value: number; max: number; label: string; color: string }) {
@@ -106,6 +107,7 @@ export default function StockDetailPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-text-primary">{stock.name as string}</h1>
+                <SaveButton kind="stock" target={symbol}/>
                 <span className="rounded-md bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">{stock.exchange as string}</span>
               </div>
               <div className="flex items-center gap-3 mt-1 text-xs text-text-muted">
@@ -166,7 +168,7 @@ export default function StockDetailPage() {
           <h2 className="text-base font-bold text-text-primary flex items-center gap-2 mb-3">
             <BarChart3 size={18} className="text-accent" /> Price Chart
           </h2>
-          <MiniChart data={priceHistory.slice(-90)} positive={positive} />
+          <HistoryChart data={priceHistory}/>
           <div className="mt-3 grid grid-cols-3 gap-3">
             <div className="rounded-lg bg-white/[0.03] p-2 text-center">
               <p className="text-[10px] text-text-muted">Open</p>
@@ -186,7 +188,7 @@ export default function StockDetailPage() {
         {/* AI Recommendation */}
         <motion.div variants={item} className="card-static p-5">
           <h2 className="text-base font-bold text-text-primary flex items-center gap-2 mb-4">
-            <Brain size={18} className="text-accent" /> AI Analysis
+            <Brain size={18} className="text-accent" /> Sample rule analysis
           </h2>
           <div className="space-y-4">
             <div className="text-center">
@@ -200,7 +202,7 @@ export default function StockDetailPage() {
               )}>
                 {recommendation.recommendation}
               </span>
-              <p className="text-xs text-text-muted mt-1">Confidence: {recommendation.confidence}%</p>
+              <p className="text-xs text-text-muted mt-1">Rule score {recommendation.confidence}/100</p>
             </div>
 
             <div className="space-y-2">
@@ -235,16 +237,16 @@ export default function StockDetailPage() {
               <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/10 p-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-emerald-400 uppercase">Bull</span>
-                  <span className="text-xs font-bold text-emerald-400">{recommendation.bullScenario.probability}%</span>
+                  <span className="text-xs font-bold text-emerald-400">+20% example</span>
                 </div>
-                <p className="text-[10px] text-text-muted mt-1">Target: {formatCurrency(recommendation.bullScenario.target)}</p>
+                <p className="text-[10px] text-text-muted mt-1">Illustration · {formatCurrency(recommendation.bullScenario.target)}</p>
               </div>
               <div className="rounded-lg bg-red-500/5 border border-red-500/10 p-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-red-400 uppercase">Bear</span>
-                  <span className="text-xs font-bold text-red-400">{recommendation.bearScenario.probability}%</span>
+                  <span className="text-xs font-bold text-red-400">−15% example</span>
                 </div>
-                <p className="text-[10px] text-text-muted mt-1">Target: {formatCurrency(recommendation.bearScenario.target)}</p>
+                <p className="text-[10px] text-text-muted mt-1">Illustration · {formatCurrency(recommendation.bearScenario.target)}</p>
               </div>
             </div>
 
@@ -293,7 +295,7 @@ export default function StockDetailPage() {
             <div className="space-y-0.5 mt-1">
               <p className="text-xs tabular-nums text-text-primary">{formatCurrency(technicals.sma.sma20)}</p>
               <p className="text-xs tabular-nums text-text-secondary">{formatCurrency(technicals.sma.sma50)}</p>
-              <p className="text-xs tabular-nums text-text-muted">{formatCurrency(technicals.sma.sma200)}</p>
+              <p className="text-xs tabular-nums text-text-muted">{technicals.sma.sma200===null?'Unavailable':formatCurrency(technicals.sma.sma200)}</p>
             </div>
           </div>
           <div className="rounded-xl bg-white/[0.02] border border-border-subtle p-3">

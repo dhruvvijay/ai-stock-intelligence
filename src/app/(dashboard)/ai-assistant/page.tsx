@@ -70,6 +70,8 @@ const quickPrompts = [
 
 export default function AIAssistantPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [available,setAvailable]=useState(false);
+  const [useModel,setUseModel]=useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -77,7 +79,7 @@ export default function AIAssistantPage() {
 
   useEffect(() => {
     chatAPI.getHistory().then(res => {
-      setMessages(res.messages);
+      setMessages(res.messages);setAvailable(res.modelAvailable);
       setHistoryLoading(false);
     }).catch(() => setHistoryLoading(false));
   }, []);
@@ -97,7 +99,7 @@ export default function AIAssistantPage() {
     setLoading(true);
 
     try {
-      const res = await chatAPI.sendMessage(msg);
+      const res = await chatAPI.sendMessage(msg,useModel);
       setMessages(prev => [...prev.filter(m => m.id !== userMsg.id), { ...userMsg, id: `user-${Date.now()}` }, res.message]);
     } catch (e) {
       setMessages(prev => [...prev, { id: `err-${Date.now()}`, role: 'assistant', content: 'Sorry, I encountered an error. Please try again.', createdAt: new Date().toISOString() }]);
@@ -120,7 +122,7 @@ export default function AIAssistantPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-text-primary">AI Stock Analyst</h1>
-            <p className="text-xs text-text-muted">Ask about stocks, markets, investing, technical analysis</p>
+            <p className="text-xs text-text-muted"> {available?<label><input type="checkbox" checked={useModel} onChange={e=>setUseModel(e.target.checked)}/> Send this question and matching sample stocks to OpenAI</label>:'Local rules · Ask about your portfolio, stocks or investing'}</p>
           </div>
         </div>
         {messages.length > 0 && (

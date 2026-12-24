@@ -1,206 +1,57 @@
 'use client';
+import Recovery from '@/components/Recovery';
+import {useEffect,useState} from 'react';
+import {TrendingUp,ArrowRight,Eye,EyeOff,ShieldCheck} from 'lucide-react';
+import {signIn,fetchJSON} from '@/lib/api';
 
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { TrendingUp, Globe, Phone, ArrowRight, Sparkles, Shield, BarChart3, Brain, CheckCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import Link from 'next/link';
-
-type AuthStep = 'choose' | 'phone' | 'otp' | 'onboarding';
-
-const features = [
-  { icon: Brain, title: 'AI-Powered Analysis', desc: 'Get intelligent stock recommendations' },
-  { icon: BarChart3, title: 'Advanced Charts', desc: 'TradingView-style interactive charts' },
-  { icon: Shield, title: 'Risk Assessment', desc: 'Portfolio risk analysis & management' },
-  { icon: Sparkles, title: 'Smart Insights', desc: 'Real-time market intelligence' },
-];
-
-export default function LoginPage() {
-  const [step, setStep] = useState<AuthStep>('choose');
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [loading, setLoading] = useState(false);
-
-  const handleSendOTP = () => {
-    if (phone.length >= 10) {
-      setLoading(true);
-      setTimeout(() => { setLoading(false); setStep('otp'); }, 1500);
-    }
-  };
-
-  const handleVerifyOTP = () => {
-    setLoading(true);
-    setTimeout(() => { setLoading(false); setStep('onboarding'); }, 1200);
-  };
-
-  const handleOTPInput = (index: number, value: string) => {
-    if (value.length > 1) return;
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-    if (value && index < 5) {
-      const next = document.getElementById(`otp-${index + 1}`);
-      next?.focus();
-    }
-  };
-
-  return (
-    <div className="min-h-screen auth-bg flex">
-      {/* Left - Features (Desktop only) */}
-      <div className="hidden w-1/2 flex-col justify-center px-12 lg:flex xl:px-20">
-        <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6 }}>
-          <div className="flex items-center gap-3 mb-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-xl shadow-indigo-500/25">
-              <TrendingUp size={24} className="text-white" />
-            </div>
-            <span className="text-3xl font-bold text-text-primary">Stock<span className="gradient-text">AI</span></span>
-          </div>
-          <h2 className="text-4xl font-bold text-text-primary leading-tight mb-4">
-            Intelligent Stock Market<br />Analysis Platform
-          </h2>
-          <p className="text-lg text-text-secondary mb-10">
-            AI-powered insights, advanced charts, portfolio tracking, and smart recommendations — all in one premium platform.
-          </p>
-          <div className="grid grid-cols-2 gap-4">
-            {features.map((f, i) => (
-              <motion.div key={f.title} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + i * 0.1 }}
-                className="card p-4">
-                <f.icon size={24} className="text-accent mb-2" />
-                <p className="text-sm font-semibold text-text-primary">{f.title}</p>
-                <p className="text-xs text-text-muted mt-0.5">{f.desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+export default function Login(){
+  const [google,enable]=useState(false);
+  useEffect(()=>{fetchJSON<{google:boolean}>('/api/identity').then(r=>enable(r.google)).catch(()=>enable(false));if(location.search.includes('google=failed'))setError('Google sign-in failed. Use your password and verify your email in Settings.')},[]);
+  const [register,setRegister]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [visible,setVisible]=useState(false);
+  const [error,setError]=useState('');
+  async function submit(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    setBusy(true);setError('');
+    try {
+      const form=new FormData(event.currentTarget);
+      await signIn({action:register?'register':'login',email:String(form.get('email')),
+        password:String(form.get('password')),name:String(form.get('name')??'')});
+      window.location.replace('/');
+    } catch(e){setError((e as Error).message);setBusy(false)}
+  }
+  return <main className="min-h-screen grid lg:grid-cols-2 bg-[#090a12] text-white">
+    <section className="hidden lg:flex flex-col justify-center relative overflow-hidden border-r border-white/10 px-[12%] bg-[radial-gradient(ellipse_at_50%_60%,#30215e_0%,#101125_63%,#0d0d1d_100%)]">
+      <div className="flex items-center gap-3 text-3xl font-bold tracking-tight"><TrendingUp className="bg-violet-600 rounded-xl p-2" size={44}/>Stock<span className="-ml-3 text-violet-400">AI</span></div>
+      <h2 className="text-5xl xl:text-6xl font-semibold leading-[1.11] tracking-tight mt-14">Your portfolio,<br/><span className="text-violet-300">in perspective.</span></h2>
+      <p className="mt-5 text-slate-300 max-w-sm leading-7">Track your holdings, compare Indian stocks and funds, and plan your next investment.</p>
+      <svg aria-hidden="true" viewBox="0 0 510 210" className="w-full mt-7 overflow-visible">
+        <defs><linearGradient id="fill" x2="0" y2="1"><stop stopColor="#9862ff" stopOpacity=".38"/><stop offset="1" stopColor="#9862ff" stopOpacity="0"/></linearGradient><pattern id="grid" width="42" height="36" patternUnits="userSpaceOnUse"><path d="M42 0H0V36" stroke="#ffffff20" fill="none"/></pattern></defs>
+        <rect width="510" height="210" fill="url(#grid)"/>
+        <path d="M0 170L28 154 44 164 65 142 78 145 93 119 109 131 130 96 155 111 175 103 184 120 200 116 212 142 230 126 252 132 272 96 285 103 309 69 321 75 338 45 362 68 380 60 395 87 410 80 422 93 437 68 452 73 472 35 485 45 504 13V210H0Z" fill="url(#fill)"/>
+        <path d="M0 170L28 154 44 164 65 142 78 145 93 119 109 131 130 96 155 111 175 103 184 120 200 116 212 142 230 126 252 132 272 96 285 103 309 69 321 75 338 45 362 68 380 60 395 87 410 80 422 93 437 68 452 73 472 35 485 45 504 13" fill="none" stroke="#b39aff" strokeWidth="3" strokeLinejoin="round"/>
+        <circle cx="504" cy="13" r="13" fill="#af83ff44"/><circle cx="504" cy="13" r="5" fill="#dccaff"/>
+      </svg>
+    </section>
+    <section className="flex flex-col justify-center items-center px-6 py-10">
+      <div className="w-full max-w-sm">
+        <div className="lg:hidden mb-9 flex gap-2 text-2xl font-semibold"><TrendingUp size={32} className="text-violet-400"/>StockAI</div>
+        <h1 className="text-3xl font-semibold tracking-tight">{register?'Create your account':'Welcome back'}</h1>
+        <p className="text-slate-400 mt-2 text-sm">{register?'Start with an empty portfolio and a personal watchlist.':'Sign in to your StockAI workspace.'}</p>
+        <form onSubmit={submit} className="mt-8 space-y-5 text-sm">
+          {register&&<label className="block">Name<input className="account-field" name="name" required autoComplete="name" maxLength={70} placeholder="Your name"/></label>}
+          <label className="block">Email address<input className="account-field" type="email" name="email" required autoComplete="email" placeholder="you@example.com"/></label>
+          <div className="relative"><label className="block">Password<input className="account-field !pr-12" name="password" required type={visible?'text':'password'} minLength={10} maxLength={128} autoComplete={register?'new-password':'current-password'} placeholder="At least 10 characters"/></label>
+          <button type="button" aria-label={visible?'Hide password':'Show password'} className="absolute right-4 bottom-3 text-slate-400" onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
+          {error&&<p role="alert" className="text-rose-300">{error}</p>}
+          <button disabled={busy} className="account-primary w-full flex justify-center gap-2 items-center !py-3">{busy?'Please wait…':register?'Create account':'Sign in'}<ArrowRight size={17}/></button>
+        </form>
+        {!register&&google&&<a className="block mt-4 text-center text-sm" href="/api/google?start=1" onClick={()=>{try{sessionStorage.removeItem('stockai.tab.v1')}catch{}}}>Sign in with Google · verified accounts</a>}
+        {!register&&<Recovery/>}
+        <p className="mt-6 text-sm text-slate-400 text-center">{register?'Already registered?':'New to StockAI?'} <button disabled={busy} onClick={()=>{setError('');setRegister(!register)}} className="text-violet-300 font-semibold">{register?'Sign in':'Create account'}</button></p>
+        <div className="flex items-start gap-2 mt-10 text-xs leading-5 text-slate-400 border-t border-white/10 pt-5"><ShieldCheck size={18} className="shrink-0 text-violet-300"/>Educational app with sample and delayed market data. Use a unique password and practice holdings.</div>
       </div>
-
-      {/* Right - Auth */}
-      <div className="flex w-full flex-col items-center justify-center px-6 lg:w-1/2 lg:px-12">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md">
-          {/* Mobile Logo */}
-          <div className="flex items-center gap-3 mb-8 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600">
-              <TrendingUp size={20} className="text-white" />
-            </div>
-            <span className="text-2xl font-bold text-text-primary">Stock<span className="gradient-text">AI</span></span>
-          </div>
-
-          <AnimatePresence mode="wait">
-            {step === 'choose' && (
-              <motion.div key="choose" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                <h1 className="text-2xl font-bold text-text-primary mb-2">Welcome Back</h1>
-                <p className="text-sm text-text-secondary mb-8">Sign in to access your AI-powered stock intelligence dashboard</p>
-
-                <button className="flex w-full items-center justify-center gap-3 rounded-2xl border border-border bg-white/[0.03] px-6 py-4 text-sm font-semibold text-text-primary transition-all hover:bg-white/[0.06] hover:border-accent/20 mb-4">
-                  <Globe size={20} className="text-text-primary" />
-                  Continue with Google
-                </button>
-
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="h-px flex-1 bg-border" /><span className="text-xs text-text-muted">or</span><div className="h-px flex-1 bg-border" />
-                </div>
-
-                <button onClick={() => setStep('phone')}
-                  className="flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4 text-sm font-semibold text-white shadow-xl shadow-indigo-500/25 transition-all hover:shadow-indigo-500/40">
-                  <Phone size={18} />
-                  Continue with Phone Number
-                </button>
-
-                <p className="mt-6 text-center text-xs text-text-muted">
-                  By continuing, you agree to our Terms of Service and Privacy Policy
-                </p>
-              </motion.div>
-            )}
-
-            {step === 'phone' && (
-              <motion.div key="phone" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                <button onClick={() => setStep('choose')} className="text-xs text-accent mb-4">← Back</button>
-                <h1 className="text-2xl font-bold text-text-primary mb-2">Enter Phone Number</h1>
-                <p className="text-sm text-text-secondary mb-8">We&apos;ll send you a verification code</p>
-
-                <div className="flex items-center gap-2 mb-6">
-                  <div className="rounded-xl border border-border bg-white/[0.03] px-4 py-3.5 text-sm text-text-primary">+91</div>
-                  <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    placeholder="98765 43210" maxLength={10}
-                    className="flex-1 rounded-xl border border-border bg-white/[0.03] px-4 py-3.5 text-sm text-text-primary placeholder-text-muted outline-none focus:border-accent/30" autoFocus />
-                </div>
-
-                <button onClick={handleSendOTP} disabled={phone.length < 10 || loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4 text-sm font-semibold text-white shadow-xl shadow-indigo-500/25 disabled:opacity-50">
-                  {loading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <><span>Send OTP</span><ArrowRight size={16} /></>}
-                </button>
-              </motion.div>
-            )}
-
-            {step === 'otp' && (
-              <motion.div key="otp" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                <button onClick={() => setStep('phone')} className="text-xs text-accent mb-4">← Back</button>
-                <h1 className="text-2xl font-bold text-text-primary mb-2">Verify OTP</h1>
-                <p className="text-sm text-text-secondary mb-8">Enter the 6-digit code sent to +91 {phone}</p>
-
-                <div className="flex justify-center gap-2 mb-6">
-                  {otp.map((digit, i) => (
-                    <input key={i} id={`otp-${i}`} type="text" inputMode="numeric" maxLength={1} value={digit}
-                      onChange={(e) => handleOTPInput(i, e.target.value)}
-                      className="h-14 w-12 rounded-xl border border-border bg-white/[0.03] text-center text-xl font-bold text-text-primary outline-none focus:border-accent/50" />
-                  ))}
-                </div>
-
-                <button onClick={handleVerifyOTP} disabled={otp.some(d => !d) || loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4 text-sm font-semibold text-white shadow-xl shadow-indigo-500/25 disabled:opacity-50">
-                  {loading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : 'Verify & Continue'}
-                </button>
-                <p className="mt-4 text-center text-xs text-text-muted">Didn&apos;t receive? <button className="text-accent">Resend OTP</button></p>
-              </motion.div>
-            )}
-
-            {step === 'onboarding' && (
-              <motion.div key="onboarding" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                <div className="flex items-center justify-center mb-6">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/10">
-                    <CheckCircle size={32} className="text-emerald-400" />
-                  </div>
-                </div>
-                <h1 className="text-2xl font-bold text-text-primary text-center mb-2">Welcome! 🎉</h1>
-                <p className="text-sm text-text-secondary text-center mb-8">Your account has been verified. Let&apos;s set up your profile.</p>
-
-                <div className="space-y-4 mb-6">
-                  <div>
-                    <label className="text-xs text-text-muted mb-1 block">Full Name</label>
-                    <input type="text" placeholder="Your name" className="w-full rounded-xl border border-border bg-white/[0.03] px-4 py-3 text-sm text-text-primary placeholder-text-muted outline-none focus:border-accent/30" />
-                  </div>
-                  <div>
-                    <label className="text-xs text-text-muted mb-1 block">Risk Preference</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {['Conservative', 'Moderate', 'Aggressive', 'Very Aggressive'].map(r => (
-                        <button key={r} className="rounded-xl border border-border px-3 py-2.5 text-xs font-medium text-text-secondary hover:border-accent/30 hover:bg-accent/5 hover:text-accent transition-all">
-                          {r}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-text-muted mb-1 block">Investment Goals</label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {['Wealth Creation', 'Retirement', 'Tax Saving', 'Education', 'Passive Income', 'Short-term Gains'].map(g => (
-                        <button key={g} className="rounded-full border border-border px-3 py-1.5 text-[11px] font-medium text-text-secondary hover:border-accent/30 hover:bg-accent/5 hover:text-accent transition-all">
-                          {g}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <Link href="/"
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4 text-sm font-semibold text-white shadow-xl shadow-indigo-500/25">
-                  Complete Setup & Enter Dashboard
-                </Link>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
-      </div>
-    </div>
-  );
+    </section>
+  </main>
 }

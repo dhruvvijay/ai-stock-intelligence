@@ -1,4 +1,5 @@
 'use client';
+import SaveButton from '@/components/SaveButton';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -66,6 +67,7 @@ export default function LearnPage() {
     setLoading(false);
   };
 
+  useEffect(()=>{const id=new URLSearchParams(location.search).get('module');if(id)openModule(id).catch(()=>setLoading(false))},[]);
   const openLesson = async (id: string) => {
     setLoading(true);
     const res = await learnAPI.getLesson(id);
@@ -78,16 +80,13 @@ export default function LearnPage() {
 
   const submitQuiz = async () => {
     if (!lessonDetail) return;
-    const questions = lessonDetail.quizQuestions;
-    const correct = questions.filter(q => quizAnswers[q.id] === q.correctIndex).length;
-    const score = Math.round((correct / questions.length) * 100);
-    await learnAPI.completeLesson(lessonDetail.id, score);
+    await learnAPI.completeLesson(lessonDetail.id,quizAnswers);
     setQuizSubmitted(true);
   };
 
   const markComplete = async () => {
     if (!lessonDetail) return;
-    await learnAPI.completeLesson(lessonDetail.id, 100);
+    await learnAPI.completeLesson(lessonDetail.id);
     setLessonDetail({ ...lessonDetail, isCompleted: true });
   };
 
@@ -174,13 +173,13 @@ export default function LearnPage() {
     return (
       <motion.div variants={container} initial="hidden" animate="show" className="space-y-4 max-w-3xl mx-auto">
         <motion.div variants={item}>
-          <button onClick={() => setView('modules')} className="flex items-center gap-1 text-xs text-text-muted hover:text-accent transition-colors mb-3">
+          <button onClick={async()=>{setModules((await learnAPI.getModules()).modules);setView('modules')}} className="flex items-center gap-1 text-xs text-text-muted hover:text-accent transition-colors mb-3">
             <ArrowLeft size={14} /> All Modules
           </button>
           <div className="flex items-center gap-3">
             <span className="text-3xl">{moduleDetail.icon}</span>
             <div>
-              <h1 className="text-2xl font-bold text-text-primary">{moduleDetail.title}</h1>
+              <h1 className="text-2xl font-bold text-text-primary">{moduleDetail.title}</h1><SaveButton kind="module" target={moduleDetail.id}/>
               <p className="text-sm text-text-secondary mt-0.5">{moduleDetail.description}</p>
             </div>
           </div>

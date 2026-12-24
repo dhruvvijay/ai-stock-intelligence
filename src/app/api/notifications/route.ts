@@ -1,10 +1,13 @@
+import {currentUser,denied} from '@/lib/session';
 // ═══ NOTIFICATIONS API ═══
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-const USER_ID = 'default-user';
+
 
 export async function GET() {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const notifications = await prisma.notification.findMany({
       where: { userId: USER_ID },
@@ -20,12 +23,15 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const USER_ID=(await currentUser(true))?.id;
+  if(!USER_ID)return denied();
   try {
     const body = await request.json();
     const { action, notificationId } = body;
 
+    if(action!=="read-all" && (typeof notificationId!=="string"||!notificationId))return NextResponse.json({error:"Invalid notification"},{status:400});
     if (action === 'read') {
-      await prisma.notification.update({ where: { id: notificationId }, data: { read: true } });
+      await prisma.notification.updateMany({ where: { id: notificationId, userId:USER_ID }, data: { read: true } });
       return NextResponse.json({ success: true });
     }
     if (action === 'read-all') {
@@ -33,7 +39,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
     if (action === 'delete') {
-      await prisma.notification.delete({ where: { id: notificationId } });
+      await prisma.notification.deleteMany({ where: { id: notificationId, userId:USER_ID } });
       return NextResponse.json({ success: true });
     }
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });

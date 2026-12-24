@@ -1,4 +1,6 @@
 'use client';
+import {download} from '@/lib/download';
+import SavedItems from '@/components/SavedItems';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -74,6 +76,8 @@ export default function ScreenerPage() {
         <p className="text-sm text-text-secondary mt-1">Find stocks matching your criteria</p>
       </motion.div>
 
+      <button className="text-sm text-accent" disabled={!stocks.length} onClick={()=>{const keys=["symbol","currentPrice","marketCap","pe","pb","roe","roce","debtToEquity","dividendYield"];download("sample-screen.csv",[keys.join(","),...stocks.map(s=>keys.map(k=>String(s[k]??"").replace(/[^A-Za-z0-9.\x26-]/g,"")).join(","))].join("\n"))}}>Export visible results (CSV)</button>
+      <SavedItems kind="screen" value={filters} restore={v=>{setFilters(v);setActivePreset('')}} describe={v=>'Sorted by '+v.sortBy}/>
       {/* Presets */}
       <motion.div variants={item} className="flex flex-wrap gap-2">
         {Object.entries(presets).map(([key, preset]) => (
@@ -88,6 +92,7 @@ export default function ScreenerPage() {
         </button>
       </motion.div>
 
+      <details className="card-static p-4 text-sm"><summary>More filters</summary><div className="grid sm:grid-cols-3 gap-3 my-3">{(["peMin","pbMin","pbMax","roeMax","marketCapMin","marketCapMax","priceMin","priceMax","changePercentMin","changePercentMax","revenueGrowthMin","profitGrowthMin","promoterHoldingMin"] as const).map(k=><label key={k}>{k.replace(/([A-Z])/g," $1").toUpperCase()}<input className="account-field" type="number" value={filters[k]??""} onChange={e=>update(k,e.target.value===""?undefined:+e.target.value)}/></label>)}</div></details>
       {/* Filters Grid */}
       <motion.div variants={item} className="card-static p-5">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">

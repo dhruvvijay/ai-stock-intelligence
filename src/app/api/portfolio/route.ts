@@ -1,10 +1,13 @@
+import {currentUser,denied} from '@/lib/session';
 // ═══ PORTFOLIO CRUD API ═══
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-const USER_ID = 'default-user';
+
 
 export async function GET() {
+  const USER_ID=(await currentUser())?.id;
+  if(!USER_ID)return denied();
   try {
     const holdings = await prisma.portfolioHolding.findMany({
       where: { userId: USER_ID },
@@ -57,6 +60,7 @@ export async function GET() {
 
     return NextResponse.json({
       holdings: enriched,
+      trades: await prisma.trade.findMany({where:{userId:USER_ID},orderBy:{createdAt:"desc"}}),
       summary: {
         totalInvested: +totalInvested.toFixed(2),
         currentValue: +totalCurrent.toFixed(2),
@@ -72,79 +76,57 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { symbol, quantity, avgPrice, notes } = body;
+import {z} from 'zod';
 
-    if (!symbol || !quantity || !avgPrice) {
-      return NextResponse.json({ error: 'symbol, quantity, and avgPrice are required' }, { status: 400 });
-    }
+const amount=z.number().positive().max(1e9);
+const quantity=z.number().int().positive().max(1e9);
+const notes=z.string().max(500).optional();
+const order=z.object({symbol:z.string().trim().min(1).max(40).toUpperCase(),quantity,avgPrice:amount,notes,action:z.enum(['buy','sell']).default('buy')});
+const correction=z.object({id:z.string().min(1),quantity:quantity.optional(),avgPrice:amount.optional(),notes});
+const fail=(error:string,status=400)=>Response.json({error},{status});
 
-    const stock = await prisma.stock.findUnique({ where: { symbol: symbol.toUpperCase() } });
-    if (!stock) return NextResponse.json({ error: 'Stock not found' }, { status: 404 });
-
-    // Check if holding already exists (merge)
-    const existing = await prisma.portfolioHolding.findUnique({
-      where: { userId_stockId: { userId: USER_ID, stockId: stock.id } },
+export async function POST(request:NextRequest){
+  const userId=(await currentUser(true))?.id;
+  if(!userId)return denied();
+  const input=order.safeParse(await request.json().catch(()=>null));
+  if(!input.success)return fail('Enter a symbol, a positive whole quantity and a positive price.');
+  const {symbol,quantity:qty,avgPrice:price,notes,action}=input.data;
+  const stock=await prisma.stock.findUnique({where:{symbol}});
+  if(!stock)return fail('Stock not found',404);
+  return prisma.$transaction(async tx=>{
+    const stockId=stock.id;
+    const previous=await tx.portfolioHolding.findUnique({where:{userId_stockId:{userId,stockId}}});
+    const count=previous?.quantity??0;
+    const total=count+(action==='buy'?qty:-qty);
+    if(total<0)return fail('Sale exceeds your holdings.');
+    if(total>1e9)return fail('Quantity exceeds the supported range.');
+    const cost=previous?.avgPrice??0;
+    const realized=action==='sell'?Number(((price-cost)*qty).toFixed(2)):null;
+    const avgPrice=action==='sell'?cost:(cost*count+price*qty)/total;
+    const holding=total===0?null:await tx.portfolioHolding.upsert({
+      where:{userId_stockId:{userId,stockId}},
+      create:{userId,stockId,quantity:total,avgPrice,notes},
+      update:{quantity:total,avgPrice,notes}
     });
-
-    if (existing) {
-      // Average out the price
-      const totalQty = existing.quantity + quantity;
-      const newAvgPrice = ((existing.quantity * existing.avgPrice) + (quantity * avgPrice)) / totalQty;
-      const updated = await prisma.portfolioHolding.update({
-        where: { id: existing.id },
-        data: { quantity: totalQty, avgPrice: +newAvgPrice.toFixed(2), notes },
-        include: { stock: { select: { symbol: true, name: true, currentPrice: true } } },
-      });
-      return NextResponse.json({ holding: updated, action: 'merged' });
-    }
-
-    const holding = await prisma.portfolioHolding.create({
-      data: { userId: USER_ID, stockId: stock.id, quantity, avgPrice, notes },
-      include: { stock: { select: { symbol: true, name: true, currentPrice: true } } },
-    });
-    return NextResponse.json({ holding, action: 'created' }, { status: 201 });
-  } catch (error) {
-    console.error('Portfolio POST error:', error);
-    return NextResponse.json({ error: 'Failed to add holding' }, { status: 500 });
-  }
+    if(total===0)await tx.portfolioHolding.deleteMany({where:{userId,stockId}});
+    await tx.trade.create({data:{userId,symbol,action,quantity:qty,price,realized}});
+    return Response.json({holding,realized,action},{status:201});
+  });
 }
 
-export async function PUT(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { id, quantity, avgPrice, notes } = body;
-
-    if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
-
-    const updated = await prisma.portfolioHolding.update({
-      where: { id },
-      data: {
-        ...(quantity !== undefined && { quantity }),
-        ...(avgPrice !== undefined && { avgPrice }),
-        ...(notes !== undefined && { notes }),
-      },
-      include: { stock: { select: { symbol: true, name: true, currentPrice: true } } },
-    });
-    return NextResponse.json({ holding: updated });
-  } catch (error) {
-    console.error('Portfolio PUT error:', error);
-    return NextResponse.json({ error: 'Failed to update holding' }, { status: 500 });
-  }
+async function amend(request:NextRequest,remove:boolean){
+  const userId=(await currentUser(true))?.id;
+  if(!userId)return denied();
+  const input=correction.safeParse(remove?{id:request.nextUrl.searchParams.get('id')}:await request.json().catch(()=>null));
+  if(!input.success)return fail('Check the holding, quantity and price.');
+  const {id,...data}=input.data;
+  return prisma.$transaction(async tx=>{
+    const row=await tx.portfolioHolding.findFirst({where:{id,userId},include:{stock:true}});
+    if(!row)return fail('Holding not found',404);
+    const holding=remove?await tx.portfolioHolding.delete({where:{id,userId}}):await tx.portfolioHolding.update({where:{id,userId},data});
+    await tx.trade.create({data:{userId,symbol:row.stock.symbol,quantity:holding.quantity,price:holding.avgPrice,action:remove?'remove':'correction'}});
+    return Response.json({success:true,holding});
+  });
 }
-
-export async function DELETE(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id');
-    if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
-
-    await prisma.portfolioHolding.delete({ where: { id } });
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Portfolio DELETE error:', error);
-    return NextResponse.json({ error: 'Failed to delete holding' }, { status: 500 });
-  }
-}
+export async function PUT(request:NextRequest){return amend(request,false)}
+export async function DELETE(request:NextRequest){return amend(request,true)}
